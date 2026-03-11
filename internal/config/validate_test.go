@@ -102,6 +102,9 @@ func TestValidatePSK(t *testing.T) {
 		{"too short", "1234567", "out of range"},
 		{"too long", strings.Repeat("a", 64), "out of range"},
 		{"empty", "", "out of range"},
+		{"control char null", "1234\x005678", "control character"},
+		{"control char tab", "1234\t5678", "control character"},
+		{"control char del", "1234\x7f5678", "control character"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -116,6 +119,32 @@ func TestValidatePSK(t *testing.T) {
 				} else if !strings.Contains(err.Error(), tt.wantErr) {
 					t.Errorf("ValidatePSK(%q) = %v, want error containing %q", tt.psk, err, tt.wantErr)
 				}
+			}
+		})
+	}
+}
+
+func TestSanitizeBLEName(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"normal name", "wifi-push-abc", "wifi-push-abc"},
+		{"empty", "", ""},
+		{"control chars", "dev\x00ice\x01", "dev?ice?"},
+		{"tab and newline", "dev\tice\n", "dev?ice?"},
+		{"DEL char", "dev\x7fice", "dev?ice"},
+		{"ANSI red text", "\x1b[31mEVIL\x1b[0m", "EVIL"},
+		{"ANSI cursor move", "\x1b[2Ahello", "hello"},
+		{"unicode ok", "Устройство-1", "Устройство-1"},
+		{"mixed ANSI and control", "\x1b[1mhi\x00\x1b[0m", "hi?"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := SanitizeBLEName(tt.in)
+			if got != tt.want {
+				t.Errorf("SanitizeBLEName(%q) = %q, want %q", tt.in, got, tt.want)
 			}
 		})
 	}

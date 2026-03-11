@@ -37,10 +37,56 @@ func SanitizeConnName(ssid string) string {
 	return b.String()
 }
 
-// ValidatePSK checks that PSK is within WPA2 bounds.
+// ValidatePSK checks that PSK is within WPA2 bounds and contains no control characters.
 func ValidatePSK(psk string) error {
 	if len(psk) < MinPSKLen || len(psk) > MaxPSKLen {
 		return fmt.Errorf("PSK length %d out of range (must be %d–%d)", len(psk), MinPSKLen, MaxPSKLen)
 	}
+	for _, r := range psk {
+		if r < 32 || r == 127 {
+			return fmt.Errorf("PSK contains invalid control character: U+%04X", r)
+		}
+	}
 	return nil
+}
+
+// SanitizeBLEName strips control characters and ANSI escape sequences from a
+// BLE device name so it is safe to log.
+func SanitizeBLEName(name string) string {
+	// First strip ANSI escape sequences (ESC[ ... final byte)
+	cleaned := stripANSI(name)
+	// Then replace remaining control characters with '?'
+	var b strings.Builder
+	b.Grow(len(cleaned))
+	for _, r := range cleaned {
+		if r < 32 || r == 127 {
+			b.WriteRune('?')
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// stripANSI removes ANSI escape sequences (CSI sequences: ESC[ ... final byte).
+func stripANSI(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	i := 0
+	for i < len(s) {
+		if i+1 < len(s) && s[i] == '\x1b' && s[i+1] == '[' {
+			// Skip until final byte (0x40-0x7E)
+			i += 2
+			for i < len(s) && s[i] >= 0x20 && s[i] <= 0x3F {
+				i++
+			}
+			if i < len(s) {
+				i++ // skip final byte
+			}
+			continue
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
 }

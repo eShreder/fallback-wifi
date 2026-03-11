@@ -110,12 +110,12 @@
 - [x] run tests — must pass before next task
 
 ### Task 11: Minor fixes (LOW batch)
-- [ ] sanitize BLE device name before logging (strip control chars/ANSI escapes) in `ble/scanner.go`
-- [ ] add `ValidatePSK` control character check (same pattern as SSID)
-- [ ] add `ValidateWifiConfig` after JSON unmarshal in `protocol/protocol.go`
-- [ ] remove unused `TS` field from `WifiConfig` struct or add comment justifying retention
-- [ ] write tests for new validation functions
-- [ ] run tests — must pass before next task
+- [x] sanitize BLE device name before logging (strip control chars/ANSI escapes) in `ble/scanner.go`
+- [x] add `ValidatePSK` control character check (same pattern as SSID)
+- [x] add `ValidateWifiConfig` after JSON unmarshal in `protocol/protocol.go`
+- [x] remove unused `TS` field from `WifiConfig` struct or add comment justifying retention
+- [x] write tests for new validation functions
+- [x] run tests — must pass before next task
 
 ### Task 12: Verify acceptance criteria
 - [ ] verify all 3 HIGH issues resolved

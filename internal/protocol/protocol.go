@@ -16,6 +16,17 @@ type WifiConfig struct {
 	PSK  string `json:"psk"`
 }
 
+// ValidateWifiConfig checks that the decrypted config has valid SSID and PSK.
+func ValidateWifiConfig(cfg *WifiConfig) error {
+	if err := config.ValidateSSID(cfg.SSID); err != nil {
+		return fmt.Errorf("SSID: %w", err)
+	}
+	if err := config.ValidatePSK(cfg.PSK); err != nil {
+		return fmt.Errorf("PSK: %w", err)
+	}
+	return nil
+}
+
 // DecryptAndVerify parses the binary payload, verifies signature, decrypts, and returns WiFi config.
 //
 // Payload format:
@@ -87,6 +98,10 @@ func DecryptAndVerify(raw []byte, piPrivKey [32]byte, trustedKeys []keys.Trusted
 	var cfg WifiConfig
 	if err := json.Unmarshal(plaintext, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config JSON: %w", err)
+	}
+
+	if err := ValidateWifiConfig(&cfg); err != nil {
+		return nil, fmt.Errorf("invalid wifi config: %w", err)
 	}
 
 	return &cfg, nil

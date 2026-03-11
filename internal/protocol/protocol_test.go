@@ -137,6 +137,57 @@ func TestWifiConfig_NoTSField(t *testing.T) {
 	}
 }
 
+func TestValidateWifiConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		cfg     WifiConfig
+		wantErr string
+	}{
+		{"valid", WifiConfig{SSID: "MyNet", PSK: "password123"}, ""},
+		{"empty SSID", WifiConfig{SSID: "", PSK: "password123"}, "SSID"},
+		{"SSID too long", WifiConfig{SSID: strings.Repeat("a", 33), PSK: "password123"}, "SSID"},
+		{"SSID control char", WifiConfig{SSID: "net\x00work", PSK: "password123"}, "SSID"},
+		{"PSK too short", WifiConfig{SSID: "MyNet", PSK: "short"}, "PSK"},
+		{"PSK control char", WifiConfig{SSID: "MyNet", PSK: "pass\x00word123"}, "PSK"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateWifiConfig(&tt.cfg)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Errorf("ValidateWifiConfig(%+v) = %v, want nil", tt.cfg, err)
+				}
+			} else {
+				if err == nil {
+					t.Errorf("ValidateWifiConfig(%+v) = nil, want error containing %q", tt.cfg, tt.wantErr)
+				} else if !strings.Contains(err.Error(), tt.wantErr) {
+					t.Errorf("ValidateWifiConfig(%+v) = %v, want error containing %q", tt.cfg, err, tt.wantErr)
+				}
+			}
+		})
+	}
+}
+
+func TestDecryptAndVerify_InvalidWifiConfig(t *testing.T) {
+	// Encrypt a payload with an empty SSID - should fail validation after decrypt
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	piKP, _ := crypto.GenerateECDHKeypair()
+
+	payload, err := EncryptPayload("", "password123", priv, piKP.PublicKey[:])
+	if err != nil {
+		t.Fatalf("EncryptPayload: %v", err)
+	}
+
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
+	_, err = DecryptAndVerify(payload, piKP.PrivateKey, trusted)
+	if err == nil {
+		t.Error("DecryptAndVerify with empty SSID should fail")
+	}
+	if !strings.Contains(err.Error(), "invalid wifi config") {
+		t.Errorf("error = %v, want 'invalid wifi config'", err)
+	}
+}
+
 func TestDecryptAndVerify_SignatureTooLarge(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	piKP, _ := crypto.GenerateECDHKeypair()

@@ -100,7 +100,7 @@ func (s *Scanner) checkDevice(path dbus.ObjectPath, properties map[string]dbus.V
 	name := ""
 	if v, ok := properties["Name"]; ok {
 		if n, ok := v.Value().(string); ok {
-			name = n
+			name = config.SanitizeBLEName(n)
 		}
 	}
 	fmt.Printf("[SCAN] Found wifi-push device: %s (%s)\n", name, path)

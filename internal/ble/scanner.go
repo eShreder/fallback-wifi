@@ -557,9 +557,21 @@ func isWifiConnected() bool {
 		fmt.Printf("[SCAN] Warning: nmcli check failed: %v (assuming WiFi down)\n", err)
 		return false
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		// wlan0:connected or wlp*:connected
-		if strings.Contains(line, ":connected") && (strings.HasPrefix(line, "wl") || strings.HasPrefix(line, "wlan")) {
+	return parseNmcliDeviceState(string(out))
+}
+
+// parseNmcliDeviceState parses nmcli -t -f DEVICE,STATE dev output and returns
+// true if any wifi interface (wl* or wlan*) has state exactly "connected".
+// Uses split-based parsing to avoid false positives from device names
+// containing "connected" (e.g. "wlan-mon0:disconnected").
+func parseNmcliDeviceState(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		parts := strings.SplitN(line, ":", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		device, state := parts[0], parts[1]
+		if (strings.HasPrefix(device, "wl") || strings.HasPrefix(device, "wlan")) && state == "connected" {
 			return true
 		}
 	}

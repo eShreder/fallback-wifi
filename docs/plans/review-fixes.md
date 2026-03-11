@@ -73,11 +73,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 7: Fix isWifiConnected parsing (HIGH #8)
-- [ ] in `internal/ble/scanner.go:489`, replace `strings.Contains(line, ":connected")` with split-based parsing
-- [ ] use `strings.SplitN(line, ":", 2)` and check `parts[1] == "connected"` exactly
-- [ ] write tests for `isWifiConnected` parsing — extract to pure function `parseNmcliDeviceState(output string) bool`
-- [ ] test cases: connected, disconnected, `wlan-mon0:connected` (should be false), empty output, malformed
-- [ ] run tests — must pass before next task
+- [x] in `internal/ble/scanner.go:489`, replace `strings.Contains(line, ":connected")` with split-based parsing
+- [x] use `strings.SplitN(line, ":", 2)` and check `parts[1] == "connected"` exactly
+- [x] write tests for `isWifiConnected` parsing — extract to pure function `parseNmcliDeviceState(output string) bool`
+- [x] test cases: connected, disconnected, `wlan-mon0:connected` (should be false), empty output, malformed
+- [x] run tests — must pass before next task
 
 ### Task 8: Replace magic numbers in encrypt.go (MEDIUM #9)
 - [ ] in `internal/protocol/encrypt.go:55-58`, replace `32` → `config.X25519KeySize`, `12` → `config.GCMNonceSize`

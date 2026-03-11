@@ -80,10 +80,10 @@
 - [x] run tests — must pass before next task
 
 ### Task 8: Replace magic numbers in encrypt.go (MEDIUM #9)
-- [ ] in `internal/protocol/encrypt.go:55-58`, replace `32` → `config.X25519KeySize`, `12` → `config.GCMNonceSize`
-- [ ] replace `44` → `config.X25519KeySize + config.GCMNonceSize`
-- [ ] verify existing protocol tests still pass
-- [ ] run tests — must pass before next task
+- [x] in `internal/protocol/encrypt.go:55-58`, replace `32` → `config.X25519KeySize`, `12` → `config.GCMNonceSize`
+- [x] replace `44` → `config.X25519KeySize + config.GCMNonceSize`
+- [x] verify existing protocol tests still pass
+- [x] run tests — must pass before next task
 
 ### Task 9: Add error logging in PropertiesChanged handler (MEDIUM #10)
 - [ ] in `internal/ble/scanner.go:230-235`, add `fmt.Printf("[SCAN] getDeviceProperties error for %s: %v\n", path, err)` before `return`

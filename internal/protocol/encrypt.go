@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/fallback-wifi/wifi-scanner/internal/config"
 	wcrypto "github.com/fallback-wifi/wifi-scanner/internal/crypto"
 )
 
@@ -41,7 +42,7 @@ func EncryptPayload(ssid, psk string, signer crypto.Signer, peerEphPubKey []byte
 		return nil, fmt.Errorf("marshal payload: %w", err)
 	}
 
-	nonce := make([]byte, 12)
+	nonce := make([]byte, config.GCMNonceSize)
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, fmt.Errorf("generate nonce: %w", err)
 	}
@@ -52,10 +53,10 @@ func EncryptPayload(ssid, psk string, signer crypto.Signer, peerEphPubKey []byte
 	}
 
 	// Sign: mac_eph_pub + nonce + ciphertext (encrypt-then-sign)
-	signedData := make([]byte, 32+12+len(ciphertext))
-	copy(signedData[:32], kp.PublicKey[:])
-	copy(signedData[32:44], nonce)
-	copy(signedData[44:], ciphertext)
+	signedData := make([]byte, config.X25519KeySize+config.GCMNonceSize+len(ciphertext))
+	copy(signedData[:config.X25519KeySize], kp.PublicKey[:])
+	copy(signedData[config.X25519KeySize:config.X25519KeySize+config.GCMNonceSize], nonce)
+	copy(signedData[config.X25519KeySize+config.GCMNonceSize:], ciphertext)
 
 	signature, err := wcrypto.Sign(signer, signedData)
 	if err != nil {
@@ -63,7 +64,7 @@ func EncryptPayload(ssid, psk string, signer crypto.Signer, peerEphPubKey []byte
 	}
 
 	// Build binary payload
-	buf := make([]byte, 0, 32+12+2+len(ciphertext)+2+len(signature))
+	buf := make([]byte, 0, config.X25519KeySize+config.GCMNonceSize+config.LenFieldSize+len(ciphertext)+config.LenFieldSize+len(signature))
 	buf = append(buf, kp.PublicKey[:]...)
 	buf = append(buf, nonce...)
 	buf = binary.BigEndian.AppendUint16(buf, uint16(len(ciphertext)))

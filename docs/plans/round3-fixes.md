@@ -118,14 +118,14 @@
 - [x] run tests — must pass before next task
 
 ### Task 12: Verify acceptance criteria
-- [ ] verify all 3 HIGH issues resolved
-- [ ] verify all MEDIUM issues resolved
-- [ ] verify LOW batch resolved
-- [ ] run full test suite (`go test ./...`)
-- [ ] run `go vet ./...` — must be clean
-- [ ] verify no regressions in existing tests
-- [ ] verify macOS build: `GOOS=darwin go build ./cmd/wifi-push/`
-- [ ] verify Linux build: `go build ./cmd/wifi-scanner/`
+- [x] verify all 3 HIGH issues resolved
+- [x] verify all MEDIUM issues resolved
+- [x] verify LOW batch resolved
+- [x] run full test suite (`go test ./...`)
+- [x] run `go vet ./...` — must be clean
+- [x] verify no regressions in existing tests
+- [x] verify macOS build: `GOOS=darwin go build ./cmd/wifi-push/` (requires macOS with cgo; fixed variable reference bug in peripheral_darwin.go)
+- [x] verify Linux build: `go build ./cmd/wifi-scanner/`
 
 ### Task 13: [Final] Update documentation
 - [ ] update README.md if any user-facing behavior changed

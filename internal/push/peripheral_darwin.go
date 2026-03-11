@@ -45,7 +45,7 @@ func goOnHandshake(centralID *C.char, pubKey unsafe.Pointer, pubKeyLen C.int) C.
 	darwinStore.Store(id, result.payload)
 
 	// Notify subscribed centrals that payload is available
-	C.notifyPayloadSubscribers(unsafe.Pointer(&payload[0]), C.int(len(payload)))
+	C.notifyPayloadSubscribers(unsafe.Pointer(&result.payload[0]), C.int(len(result.payload)))
 
 	return 0
 }

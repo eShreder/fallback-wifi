@@ -104,12 +104,12 @@
 - [x] run tests — must pass before next task
 
 ### Task 12: Verify acceptance criteria
-- [ ] verify all 4 CRITICAL issues are resolved
-- [ ] verify all 4 HIGH issues are resolved
-- [ ] verify all 4 MEDIUM issues are resolved
-- [ ] run full test suite (`go test ./...`)
-- [ ] run `go vet ./...` — must be clean
-- [ ] verify no regressions in existing 37 tests
+- [x] verify all 4 CRITICAL issues are resolved
+- [x] verify all 4 HIGH issues are resolved
+- [x] verify all 4 MEDIUM issues are resolved
+- [x] run full test suite (`go test ./...`)
+- [x] run `go vet ./...` — must be clean
+- [x] verify no regressions in existing 37 tests
 
 ### Task 13: [Final] Update documentation
 - [ ] update review docs if needed (mark issues as fixed)

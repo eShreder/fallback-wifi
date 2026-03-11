@@ -112,8 +112,8 @@
 - [x] verify no regressions in existing 37 tests
 
 ### Task 13: [Final] Update documentation
-- [ ] update review docs if needed (mark issues as fixed)
-- [ ] update README.md if any user-facing behavior changed
+- [x] update review docs if needed (mark issues as fixed)
+- [x] update README.md if any user-facing behavior changed
 
 ## Technical Details
 

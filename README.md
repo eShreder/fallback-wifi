@@ -40,7 +40,8 @@ Mac side uses CoreBluetooth via CGo, Linux uses BlueZ D-Bus (pure Go).
 - **Verification**: Pi verifies signature via `~/.ssh/authorized_keys`
 - **Replay protection**: ephemeral ECDH keys (unique shared secret per connection) + 60s cooldown per SSID
 - **Forward secrecy**: compromising the SSH key does not reveal past sessions
-- **Rate limiting**: 30s cooldown per device to prevent BLE spam
+- **Rate limiting**: 30s cooldown per device to prevent BLE spam; handshake flood protection (5 failures/60s blocks device)
+- **Payload size limit**: 16KB max BLE payload to prevent memory exhaustion
 - No extra keys needed — uses existing SSH keys
 
 ## Building

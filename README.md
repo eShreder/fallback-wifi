@@ -5,21 +5,21 @@ Like Apple Share WiFi, but for Raspberry Pi.
 
 ## How it works
 
-```
-Mac                              Pi-1 (wifi-scanner)
-  wifi-push             ──BLE──→    picks up → nmcli connect
-  --ssid X --psk Y      ──BLE──→  Pi-2
-                         ──BLE──→  Pi-N
-```
+```mermaid
+sequenceDiagram
+    participant Mac as Mac<br>(wifi-push)
+    participant Pi as Pi 1..N<br>(wifi-scanner)
+    participant WiFi as WiFi Router
 
-1. Each Pi runs `wifi-scanner` (systemd) — sleeps while WiFi is connected
-2. WiFi drops → scanner automatically starts BLE scan
-3. On Mac, run `wifi-push` — it becomes a BLE peripheral for 120 seconds
-4. Pi finds the beacon, connects
-5. Pi sends ephemeral X25519 public key (ECDH handshake)
-6. Mac encrypts payload with AES-256-GCM using the shared ECDH secret, signs with SSH key
-7. Pi verifies the signature, decrypts, connects to WiFi via nmcli
-8. WiFi restored → scanner goes to sleep, BLE turns off
+    Note over Pi: WiFi drops → BLE scan starts
+    Note over Mac: wifi-push --ssid X<br>starts BLE peripheral
+    Pi->>Mac: X25519 ephemeral public key
+    Note over Mac: Derive shared secret (HKDF)<br>Encrypt (AES-256-GCM)<br>Sign (SSH key)
+    Mac->>Pi: Encrypted + signed payload
+    Note over Pi: Verify signature<br>Decrypt credentials
+    Pi->>WiFi: nmcli connect (SSID + PSK)
+    Note over Pi: WiFi restored → BLE off
+```
 
 Typical recovery time: **~18 seconds** from WiFi loss to reconnection.
 

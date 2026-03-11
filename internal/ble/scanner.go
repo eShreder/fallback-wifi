@@ -295,7 +295,9 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 
 		// Remove device so we can rediscover it
 		adapter := s.conn.Object(bluezBus, s.adapterPath)
-		if err := adapter.Call(adapterIface+".RemoveDevice", 0, devicePath).Err; err != nil {
+		rmCtx, rmCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer rmCancel()
+		if err := adapter.CallWithContext(rmCtx, adapterIface+".RemoveDevice", 0, devicePath).Err; err != nil {
 			fmt.Printf("[BLE] RemoveDevice warning: %v\n", err)
 		}
 

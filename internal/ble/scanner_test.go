@@ -169,9 +169,9 @@ func TestParseNmcliDeviceState(t *testing.T) {
 			want:   false,
 		},
 		{
-			name:   "state with extra text not exact match",
+			name:   "qualified connected state matches",
 			output: "wlan0:connected (externally)\n",
-			want:   false,
+			want:   true,
 		},
 		{
 			name:   "multiple interfaces one connected",

@@ -564,7 +564,8 @@ func isWifiConnected() bool {
 }
 
 // parseNmcliDeviceState parses nmcli -t -f DEVICE,STATE dev output and returns
-// true if any wifi interface (wl* or wlan*) has state exactly "connected".
+// true if any wifi interface (wl* or wlan*) has state starting with "connected".
+// This handles qualified states like "connected (site)" or "connected (externally)".
 // Uses split-based parsing to avoid false positives from device names
 // containing "connected" (e.g. "wlan-mon0:disconnected").
 func parseNmcliDeviceState(output string) bool {
@@ -574,7 +575,7 @@ func parseNmcliDeviceState(output string) bool {
 			continue
 		}
 		device, state := parts[0], parts[1]
-		if strings.HasPrefix(device, "wl") && state == "connected" {
+		if strings.HasPrefix(device, "wl") && strings.HasPrefix(state, "connected") {
 			return true
 		}
 	}

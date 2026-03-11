@@ -1,6 +1,7 @@
 package push
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -71,6 +72,26 @@ func TestHandshakeRateLimit_IndependentDevices(t *testing.T) {
 	}
 }
 
+
+func TestHandshakeRateLimit_MapBoundEnforced(t *testing.T) {
+	rl := newHandshakeRateLimit()
+
+	// Fill to capacity with unique devices
+	for i := 0; i < maxTrackedDevices; i++ {
+		rl.recordFailure(fmt.Sprintf("dev_%d", i))
+	}
+
+	if len(rl.failures) != maxTrackedDevices {
+		t.Fatalf("expected %d entries, got %d", maxTrackedDevices, len(rl.failures))
+	}
+
+	// Record one more — should be dropped since all entries are fresh
+	rl.recordFailure("overflow_device")
+
+	if len(rl.failures) > maxTrackedDevices {
+		t.Errorf("map grew beyond maxTrackedDevices: got %d", len(rl.failures))
+	}
+}
 
 func TestHandshakeRateLimit_PartialExpiry(t *testing.T) {
 	now := time.Now()

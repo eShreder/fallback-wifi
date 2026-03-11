@@ -148,6 +148,7 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 
 	payload, err := c.encrypt(value)
 	if err != nil {
+		c.rateLimit.recordFailure(device)
 		fmt.Printf("[BLE] Encryption error: %v\n", err)
 		return dbus.NewError("org.bluez.Error.Failed", []interface{}{"internal error"})
 	}
@@ -168,8 +169,9 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 
 // payloadCharacteristic serves the encrypted payload to Pi.
 type payloadCharacteristic struct {
-	uuid  string
-	store *payloadStore
+	uuid      string
+	store     *payloadStore
+	notifying bool
 }
 
 func (c *payloadCharacteristic) GetAll(iface string) (map[string]dbus.Variant, *dbus.Error) {
@@ -189,6 +191,16 @@ func (c *payloadCharacteristic) Get(iface, prop string) (dbus.Variant, *dbus.Err
 		return v, nil
 	}
 	return dbus.Variant{}, dbus.NewError("org.freedesktop.DBus.Error.UnknownProperty", nil)
+}
+
+func (c *payloadCharacteristic) StartNotify() *dbus.Error {
+	c.notifying = true
+	return nil
+}
+
+func (c *payloadCharacteristic) StopNotify() *dbus.Error {
+	c.notifying = false
+	return nil
 }
 
 func (c *payloadCharacteristic) ReadValue(options map[string]dbus.Variant) ([]byte, *dbus.Error) {
@@ -243,6 +255,8 @@ const chrcIntrospectXML = `<node>
       <arg type="ay" direction="in"/>
       <arg type="a{sv}" direction="in"/>
     </method>
+    <method name="StartNotify"/>
+    <method name="StopNotify"/>
   </interface>
 </node>`
 

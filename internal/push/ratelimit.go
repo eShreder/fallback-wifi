@@ -44,6 +44,10 @@ func (r *handshakeRateLimit) recordFailure(device string) {
 	if len(r.failures) >= maxTrackedDevices {
 		r.sweepAllLocked()
 	}
+	if len(r.failures) >= maxTrackedDevices {
+		// Still at capacity after sweep — skip recording to bound memory
+		return
+	}
 	r.cleanupLocked(device)
 	r.failures[device] = append(r.failures[device], r.now())
 }

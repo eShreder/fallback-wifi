@@ -66,11 +66,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 6: Add rate limiting on invalid BLE handshakes (HIGH #7)
-- [ ] in `internal/push/peripheral_linux.go`, add `failedAttempts map[string]int` and `failedTime map[string]time.Time` to track per-device failures
-- [ ] in `WriteValue` (line 121), increment counter on invalid handshake; block device after 5 failures within 60s
-- [ ] add cleanup of old entries (similar to deviceSeen cleanup pattern)
-- [ ] write tests for rate limiting logic (extract to testable helper)
-- [ ] run tests — must pass before next task
+- [x] in `internal/push/peripheral_linux.go`, add `failedAttempts map[string]int` and `failedTime map[string]time.Time` to track per-device failures
+- [x] in `WriteValue` (line 121), increment counter on invalid handshake; block device after 5 failures within 60s
+- [x] add cleanup of old entries (similar to deviceSeen cleanup pattern)
+- [x] write tests for rate limiting logic (extract to testable helper)
+- [x] run tests — must pass before next task
 
 ### Task 7: Fix isWifiConnected parsing (HIGH #8)
 - [ ] in `internal/ble/scanner.go:489`, replace `strings.Contains(line, ":connected")` with split-based parsing

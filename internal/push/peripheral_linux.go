@@ -89,9 +89,10 @@ func (s *service) Get(iface, prop string) (dbus.Variant, *dbus.Error) {
 
 // handshakeCharacteristic handles Pi writing its ephemeral public key.
 type handshakeCharacteristic struct {
-	uuid    string
-	encrypt EncryptFunc
-	store   *payloadStore
+	uuid      string
+	encrypt   EncryptFunc
+	store     *payloadStore
+	rateLimit *handshakeRateLimit
 }
 
 type payloadStore struct {
@@ -118,9 +119,26 @@ func (c *handshakeCharacteristic) Get(iface, prop string) (dbus.Variant, *dbus.E
 	return dbus.Variant{}, dbus.NewError("org.freedesktop.DBus.Error.UnknownProperty", nil)
 }
 
+func deviceFromOptions(options map[string]dbus.Variant) string {
+	if v, ok := options["device"]; ok {
+		if path, ok := v.Value().(dbus.ObjectPath); ok {
+			return string(path)
+		}
+	}
+	return "unknown"
+}
+
 func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]dbus.Variant) *dbus.Error {
+	device := deviceFromOptions(options)
+
+	if c.rateLimit.isBlocked(device) {
+		fmt.Printf("[BLE] Rate limited device %s\n", device)
+		return dbus.NewError("org.bluez.Error.NotPermitted", nil)
+	}
+
 	if len(value) != 32 {
-		fmt.Printf("[BLE] Invalid handshake: %dB\n", len(value))
+		c.rateLimit.recordFailure(device)
+		fmt.Printf("[BLE] Invalid handshake: %dB from %s\n", len(value), device)
 		return dbus.NewError("org.bluez.Error.InvalidValueLength", nil)
 	}
 	fmt.Println("[BLE] Handshake received")
@@ -249,7 +267,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	store := &payloadStore{}
 
 	svc := &service{uuid: serviceUUID}
-	hsChrc := &handshakeCharacteristic{uuid: handshakeUUID, encrypt: encrypt, store: store}
+	hsChrc := &handshakeCharacteristic{uuid: handshakeUUID, encrypt: encrypt, store: store, rateLimit: newHandshakeRateLimit()}
 	plChrc := &payloadCharacteristic{uuid: payloadUUID, store: store}
 	ad := &advertisement{serviceUUID: serviceUUID}
 	app := &application{svc: svc, hsChrc: hsChrc, plChrc: plChrc, ad: ad}

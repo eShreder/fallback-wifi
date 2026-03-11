@@ -56,11 +56,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 4: Fix error propagation in ble/scanner.go (HIGH)
-- [ ] change `connectAndRead` to return `error` instead of bare `return`
-- [ ] log + return wrapped errors at each failure point (use `fmt.Errorf("step: %w", err)`)
-- [ ] in `checkDevice`, log returned error from `connectAndRead` goroutine
-- [ ] change `startScan`/`stopDiscovery` to return errors and handle in caller
-- [ ] run tests — must pass before next task
+- [x] change `connectAndRead` to return `error` instead of bare `return`
+- [x] log + return wrapped errors at each failure point (use `fmt.Errorf("step: %w", err)`)
+- [x] in `checkDevice`, log returned error from `connectAndRead` goroutine
+- [x] change `startScan`/`stopDiscovery` to return errors and handle in caller
+- [x] run tests — must pass before next task
 
 ### Task 5: Add Notify support to macOS peripheral (MEDIUM)
 - [ ] in `internal/push/peripheral_darwin.m`, add `CBCharacteristicPropertyNotify` to payload characteristic

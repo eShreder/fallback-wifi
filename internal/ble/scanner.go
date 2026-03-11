@@ -102,7 +102,9 @@ func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 
 	// Start first scan (only if no WiFi)
 	if !isWifiConnected() {
-		s.startScan()
+		if err := s.startScan(); err != nil {
+			fmt.Printf("[SCAN] Initial scan error: %v\n", err)
+		}
 	} else {
 		fmt.Println("[INIT] WiFi already connected, sleeping until disconnected")
 	}
@@ -111,7 +113,9 @@ func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 		select {
 		case <-ctx.Done():
 			fmt.Println("[SCAN] Shutting down scanner...")
-			s.stopDiscovery()
+			if err := s.stopDiscovery(); err != nil {
+				fmt.Printf("[SCAN] Shutdown stop discovery error: %v\n", err)
+			}
 			return nil
 		case sig := <-signals:
 			s.handleSignal(sig)
@@ -120,10 +124,14 @@ func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 				// WiFi is up — stop scanning, save power
 				if s.discovering {
 					fmt.Println("[SCAN] WiFi connected, stopping BLE scan")
-					s.stopDiscovery()
+					if err := s.stopDiscovery(); err != nil {
+						fmt.Printf("[SCAN] Stop discovery error: %v\n", err)
+					}
 				}
 			} else {
-				s.startScan()
+				if err := s.startScan(); err != nil {
+					fmt.Printf("[SCAN] Start scan error: %v\n", err)
+				}
 			}
 		case <-cleanupTicker.C:
 			s.cleanupOldDevices()
@@ -142,13 +150,13 @@ func (s *Scanner) cleanupOldDevices() {
 	}
 }
 
-func (s *Scanner) startScan() {
+func (s *Scanner) startScan() error {
 	s.mu.Lock()
 	alreadyDiscovering := s.discovering
 	s.mu.Unlock()
 
 	if alreadyDiscovering {
-		return
+		return nil
 	}
 
 	adapter := s.conn.Object(bluezBus, s.adapterPath)
@@ -159,8 +167,7 @@ func (s *Scanner) startScan() {
 		"Transport": dbus.MakeVariant("le"),
 	}
 	if err := adapter.Call(adapterIface+".SetDiscoveryFilter", 0, filter).Err; err != nil {
-		fmt.Printf("[SCAN] SetDiscoveryFilter error: %v\n", err)
-		return
+		return fmt.Errorf("set discovery filter: %w", err)
 	}
 
 	if err := adapter.Call(adapterIface+".StartDiscovery", 0).Err; err != nil {
@@ -168,18 +175,19 @@ func (s *Scanner) startScan() {
 			s.mu.Lock()
 			s.discovering = true
 			s.mu.Unlock()
-		} else {
-			fmt.Printf("[SCAN] StartDiscovery error: %v\n", err)
+			return nil
 		}
-	} else {
-		s.mu.Lock()
-		s.discovering = true
-		s.mu.Unlock()
-		fmt.Println("[SCAN] Scanning for wifi-push beacons...")
+		return fmt.Errorf("start discovery: %w", err)
 	}
+
+	s.mu.Lock()
+	s.discovering = true
+	s.mu.Unlock()
+	fmt.Println("[SCAN] Scanning for wifi-push beacons...")
+	return nil
 }
 
-func (s *Scanner) stopDiscovery() {
+func (s *Scanner) stopDiscovery() error {
 	s.mu.Lock()
 	wasDiscovering := s.discovering
 	s.discovering = false
@@ -188,9 +196,10 @@ func (s *Scanner) stopDiscovery() {
 	if wasDiscovering {
 		adapter := s.conn.Object(bluezBus, s.adapterPath)
 		if err := adapter.Call(adapterIface+".StopDiscovery", 0).Err; err != nil {
-			fmt.Printf("[SCAN] StopDiscovery warning: %v\n", err)
+			return fmt.Errorf("stop discovery: %w", err)
 		}
 	}
+	return nil
 }
 
 func (s *Scanner) handleSignal(sig *dbus.Signal) {
@@ -287,10 +296,14 @@ func (s *Scanner) checkDevice(path dbus.ObjectPath, properties map[string]dbus.V
 	}
 	fmt.Printf("[SCAN] Found wifi-push device: %s (%s)\n", name, path)
 
-	go s.connectAndRead(path)
+	go func() {
+		if err := s.connectAndRead(path); err != nil {
+			fmt.Printf("[BLE] connectAndRead failed for %s: %v\n", path, err)
+		}
+	}()
 }
 
-func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
+func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) error {
 	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
 	defer cancel()
 
@@ -308,20 +321,25 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		}
 
 		// Restart discovery after processing
-		s.stopDiscovery()
-		s.startScan()
+		if err := s.stopDiscovery(); err != nil {
+			fmt.Printf("[BLE] Post-process stop discovery error: %v\n", err)
+		}
+		if err := s.startScan(); err != nil {
+			fmt.Printf("[BLE] Post-process start scan error: %v\n", err)
+		}
 	}()
 
 	// Stop discovery before connecting — BlueZ requires this for reliable LE connections
-	s.stopDiscovery()
+	if err := s.stopDiscovery(); err != nil {
+		fmt.Printf("[BLE] Pre-connect stop discovery error: %v\n", err)
+	}
 
 	device := s.conn.Object(bluezBus, devicePath)
 
 	// Connect via LE
 	fmt.Println("[BLE] Connecting...")
 	if err := device.CallWithContext(ctx, deviceIface+".Connect", 0).Err; err != nil {
-		fmt.Printf("[BLE] Connect error: %v\n", err)
-		return
+		return fmt.Errorf("connect to device: %w", err)
 	}
 	defer func() {
 		// Use a short timeout for disconnect — don't block cleanup indefinitely.
@@ -334,30 +352,26 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 
 	// Wait for ServicesResolved using D-Bus signal instead of polling
 	if err := s.waitServicesResolved(ctx, devicePath); err != nil {
-		fmt.Printf("[BLE] %v\n", err)
-		return
+		return fmt.Errorf("wait services resolved: %w", err)
 	}
 
 	// Find GATT characteristics
 	handshakePath, payloadPath, err := s.findCharacteristics()
 	if err != nil {
-		fmt.Printf("[BLE] %v\n", err)
-		return
+		return fmt.Errorf("find characteristics: %w", err)
 	}
 
 	// Generate ephemeral X25519 keypair
 	kp, err := crypto.GenerateECDHKeypair()
 	if err != nil {
-		fmt.Printf("[BLE] %v\n", err)
-		return
+		return fmt.Errorf("generate ECDH keypair: %w", err)
 	}
 
 	// Subscribe to payload notifications BEFORE writing the handshake
 	// to avoid a race where the peripheral responds before we're listening.
 	notifyCh, cleanup, err := s.subscribePayloadNotification(ctx, payloadPath)
 	if err != nil {
-		fmt.Printf("[BLE] %v\n", err)
-		return
+		return fmt.Errorf("subscribe payload notification: %w", err)
 	}
 	defer cleanup()
 
@@ -366,27 +380,23 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	pubBytes := make([]byte, 32)
 	copy(pubBytes, kp.PublicKey[:])
 	if err := handshakeChrc.CallWithContext(ctx, gattChrcIface+".WriteValue", 0, pubBytes, map[string]dbus.Variant{}).Err; err != nil {
-		fmt.Printf("[BLE] Write handshake error: %v\n", err)
-		return
+		return fmt.Errorf("write handshake: %w", err)
 	}
 	fmt.Println("[BLE] Handshake sent (32B X25519 public key)")
 
 	// Wait for the payload notification
 	if err := s.waitForNotification(ctx, notifyCh, payloadPath); err != nil {
-		fmt.Printf("[BLE] %v\n", err)
-		return
+		return fmt.Errorf("wait for payload notification: %w", err)
 	}
 
 	// Read encrypted payload
 	payloadChrc := s.conn.Object(bluezBus, payloadPath)
 	var raw []byte
 	if err := payloadChrc.CallWithContext(ctx, gattChrcIface+".ReadValue", 0, map[string]dbus.Variant{}).Store(&raw); err != nil {
-		fmt.Printf("[BLE] Read payload error: %v\n", err)
-		return
+		return fmt.Errorf("read payload: %w", err)
 	}
 	if len(raw) > config.MaxPayloadSize {
-		fmt.Printf("[BLE] Payload too large (%d bytes, max %d) — rejecting\n", len(raw), config.MaxPayloadSize)
-		return
+		return fmt.Errorf("payload too large (%d bytes, max %d)", len(raw), config.MaxPayloadSize)
 	}
 	fmt.Printf("[BLE] Read %d bytes (encrypted)\n", len(raw))
 
@@ -394,11 +404,9 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	cfg, err := protocol.DecryptAndVerify(raw, kp.PrivateKey, s.trustedKeys)
 	if err != nil {
 		if strings.Contains(err.Error(), "no trusted key") {
-			fmt.Println("[VERIFY] INVALID SIGNATURE — ignoring untrusted payload")
-		} else {
-			fmt.Printf("[ERROR] %v\n", err)
+			return fmt.Errorf("untrusted signature: %w", err)
 		}
-		return
+		return fmt.Errorf("decrypt and verify: %w", err)
 	}
 
 	masked := wifi.MaskSSID(cfg.SSID)
@@ -406,12 +414,14 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 
 	if wifi.WasRecentlyApplied(cfg.SSID) {
 		fmt.Printf("[SKIP] '%s' was recently applied, skipping\n", masked)
-		return
+		return nil
 	}
 
 	if err := s.wifiApplier.Apply(cfg.SSID, cfg.PSK); err != nil {
-		fmt.Printf("[WIFI] Apply failed: %v\n", err)
+		return fmt.Errorf("apply wifi: %w", err)
 	}
+
+	return nil
 }
 
 func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.ObjectPath) error {

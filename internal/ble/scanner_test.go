@@ -2,6 +2,7 @@ package ble
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -249,6 +250,109 @@ func TestScannerRunContextCancellation(t *testing.T) {
 
 	if runErr != nil {
 		t.Errorf("Scanner.Run returned error: %v, want nil", runErr)
+	}
+}
+
+// TestStartScanReturnsErrorOnClosedConn verifies that startScan returns a
+// wrapped error (not a panic) when the D-Bus connection is closed.
+func TestStartScanReturnsErrorOnClosedConn(t *testing.T) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		t.Skipf("skipping: no system D-Bus available: %v", err)
+	}
+	conn.Close() // close immediately to provoke errors
+
+	s := &Scanner{
+		conn:        conn,
+		adapterPath: "/org/bluez/hci0",
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	err = s.startScan()
+	if err == nil {
+		t.Error("startScan() on closed connection should return error, got nil")
+	}
+}
+
+// TestStopDiscoveryReturnsErrorOnClosedConn verifies that stopDiscovery returns
+// a wrapped error when discovery was active and the D-Bus connection is closed.
+func TestStopDiscoveryReturnsErrorOnClosedConn(t *testing.T) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		t.Skipf("skipping: no system D-Bus available: %v", err)
+	}
+	conn.Close()
+
+	s := &Scanner{
+		conn:        conn,
+		adapterPath: "/org/bluez/hci0",
+		discovering: true, // pretend we were discovering
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	err = s.stopDiscovery()
+	if err == nil {
+		t.Error("stopDiscovery() on closed connection should return error, got nil")
+	}
+}
+
+// TestStopDiscoveryNoopWhenNotDiscovering verifies stopDiscovery returns nil
+// when no discovery was in progress.
+func TestStopDiscoveryNoopWhenNotDiscovering(t *testing.T) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		t.Skipf("skipping: no system D-Bus available: %v", err)
+	}
+	defer conn.Close()
+
+	s := &Scanner{
+		conn:        conn,
+		adapterPath: "/org/bluez/hci0",
+		discovering: false,
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	if err := s.stopDiscovery(); err != nil {
+		t.Errorf("stopDiscovery() when not discovering should return nil, got: %v", err)
+	}
+}
+
+// TestConnectAndReadReturnsError verifies that connectAndRead returns a wrapped
+// error when the D-Bus connection is closed (cannot connect to device).
+func TestConnectAndReadReturnsError(t *testing.T) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		t.Skipf("skipping: no system D-Bus available: %v", err)
+	}
+	conn.Close()
+
+	s := &Scanner{
+		conn:        conn,
+		adapterPath: "/org/bluez/hci0",
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	err = s.connectAndRead("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF")
+	if err == nil {
+		t.Error("connectAndRead() on closed connection should return error, got nil")
+	}
+	// Verify the error is wrapped with context
+	errStr := err.Error()
+	if !strings.Contains(errStr, "connect to device") && !strings.Contains(errStr, "stop discovery") {
+		t.Errorf("connectAndRead() error should contain wrapped context, got: %v", err)
+	}
+}
+
+// TestStartScanNoopWhenAlreadyDiscovering verifies startScan returns nil
+// when discovery is already in progress.
+func TestStartScanNoopWhenAlreadyDiscovering(t *testing.T) {
+	s := &Scanner{
+		discovering: true,
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	if err := s.startScan(); err != nil {
+		t.Errorf("startScan() when already discovering should return nil, got: %v", err)
 	}
 }
 

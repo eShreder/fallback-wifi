@@ -1,6 +1,7 @@
 package wifi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -15,6 +16,7 @@ const (
 	runDir          = "/run/wifi-push"
 	lastAppliedFile = "last-applied"
 	reapplyInterval = 60 // seconds
+	cmdTimeout      = 15 * time.Second
 )
 
 type lastApplied struct {
@@ -97,8 +99,11 @@ func ApplyWifi(ssid, psk string) bool {
 
 	connName := "wifi-push-" + config.SanitizeConnName(ssid)
 
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+
 	// Delete any existing connection with this name (ignore "not found" error)
-	if output, err := exec.Command("nmcli", "connection", "delete", connName).CombinedOutput(); err != nil {
+	if output, err := exec.CommandContext(ctx, "nmcli", "connection", "delete", connName).CombinedOutput(); err != nil {
 		// Only warn if it's not a "not found" error
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() != 10 {
 			fmt.Printf("[WIFI] Warning: delete old connection: %s\n", string(output))
@@ -116,23 +121,28 @@ func ApplyWifi(ssid, psk string) bool {
 		"wifi-sec.psk", psk,
 		"connection.autoconnect", "yes",
 	}
-	if output, err := exec.Command("nmcli", args...).CombinedOutput(); err != nil {
+	if output, err := exec.CommandContext(ctx, "nmcli", args...).CombinedOutput(); err != nil {
 		fmt.Printf("[WIFI] Failed to add connection: %s\n", string(output))
 		return false
 	}
 
 	// Explicitly reload connection from disk so NM picks up the PSK
-	if err := exec.Command("nmcli", "connection", "reload").Run(); err != nil {
+	if err := exec.CommandContext(ctx, "nmcli", "connection", "reload").Run(); err != nil {
 		fmt.Printf("[WIFI] Warning: reload failed: %v\n", err)
 	}
 
-	// Activate the connection with --wait to block until connected or failed
-	cmd := exec.Command("nmcli", "--wait", "30", "connection", "up", connName)
+	// Activate the connection with --wait to block until connected or failed.
+	// Use a separate longer timeout since nmcli --wait 30 itself waits up to 30s.
+	activateCtx, activateCancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer activateCancel()
+	cmd := exec.CommandContext(activateCtx, "nmcli", "--wait", "30", "connection", "up", connName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		fmt.Printf("[WIFI] Failed to activate: %s\n", string(output))
 		// Clean up the connection we just added
-		if out, delErr := exec.Command("nmcli", "connection", "delete", connName).CombinedOutput(); delErr != nil {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), cmdTimeout)
+		defer cleanupCancel()
+		if out, delErr := exec.CommandContext(cleanupCtx, "nmcli", "connection", "delete", connName).CombinedOutput(); delErr != nil {
 			fmt.Printf("[WIFI] Warning: cleanup delete failed: %s\n", string(out))
 		}
 		return false

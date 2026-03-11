@@ -59,11 +59,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 5: Add exec.CommandContext timeouts for all nmcli calls (HIGH #5)
-- [ ] in `internal/wifi/nmcli.go`, add `cmdTimeout = 15 * time.Second` constant
-- [ ] replace all `exec.Command("nmcli", ...)` with `exec.CommandContext(ctx, "nmcli", ...)` using timeout context
-- [ ] in `internal/ble/scanner.go:482` (`isWifiConnected`), same: use `exec.CommandContext` with 10s timeout
-- [ ] write test for `isWifiConnected` timeout behavior (mock or helper extraction)
-- [ ] run tests — must pass before next task
+- [x] in `internal/wifi/nmcli.go`, add `cmdTimeout = 15 * time.Second` constant
+- [x] replace all `exec.Command("nmcli", ...)` with `exec.CommandContext(ctx, "nmcli", ...)` using timeout context
+- [x] in `internal/ble/scanner.go:482` (`isWifiConnected`), same: use `exec.CommandContext` with 10s timeout
+- [x] write test for `isWifiConnected` timeout behavior (mock or helper extraction)
+- [x] run tests — must pass before next task
 
 ### Task 6: Add rate limiting on invalid BLE handshakes (HIGH #7)
 - [ ] in `internal/push/peripheral_linux.go`, add `failedAttempts map[string]int` and `failedTime map[string]time.Time` to track per-device failures

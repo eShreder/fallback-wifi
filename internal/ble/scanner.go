@@ -550,7 +550,9 @@ func (s *Scanner) findCharacteristics() (handshake, payload dbus.ObjectPath, err
 
 // isWifiConnected checks if any WiFi interface is connected via nmcli.
 func isWifiConnected() bool {
-	out, err := exec.Command("nmcli", "-t", "-f", "DEVICE,STATE", "dev").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "nmcli", "-t", "-f", "DEVICE,STATE", "dev").Output()
 	if err != nil {
 		fmt.Printf("[SCAN] Warning: nmcli check failed: %v (assuming WiFi down)\n", err)
 		return false

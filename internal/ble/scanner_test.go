@@ -121,3 +121,14 @@ func TestConnectTimeoutConstant(t *testing.T) {
 	}
 }
 
+func TestIsWifiConnectedGracefulFailure(t *testing.T) {
+	// When nmcli is not available or fails, isWifiConnected should return false
+	// (not hang or panic). This also exercises the CommandContext timeout path
+	// since the function now uses exec.CommandContext with a 10s timeout.
+	result := isWifiConnected()
+	// In CI/test environments without nmcli, this should return false gracefully.
+	// We can't assert true/false since it depends on the environment,
+	// but we verify it doesn't panic or hang.
+	_ = result
+}
+

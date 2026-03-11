@@ -30,12 +30,12 @@
 ## Implementation Steps
 
 ### Task 1: Fix unsafe type assertion in authorized_keys (HIGH)
-- [ ] in `internal/keys/authorized_keys.go:53`, add `ok` check: `cpk, ok := pubKey.(ssh.CryptoPublicKey); if !ok { skippedUnsup++; continue }`
-- [ ] write test for `LoadAuthorizedKeys` with valid Ed25519 key
-- [ ] write test for `LoadAuthorizedKeys` with valid RSA key
-- [ ] write test for `LoadAuthorizedKeys` with empty/missing file
-- [ ] write test for `LoadAuthorizedKeys` with malformed line (should skip, not panic)
-- [ ] run tests — must pass before next task
+- [x] in `internal/keys/authorized_keys.go:53`, add `ok` check: `cpk, ok := pubKey.(ssh.CryptoPublicKey); if !ok { skippedUnsup++; continue }`
+- [x] write test for `LoadAuthorizedKeys` with valid Ed25519 key
+- [x] write test for `LoadAuthorizedKeys` with valid RSA key
+- [x] write test for `LoadAuthorizedKeys` with empty/missing file
+- [x] write test for `LoadAuthorizedKeys` with malformed line (should skip, not panic)
+- [x] run tests — must pass before next task
 
 ### Task 2: Add WifiApplier interface for testability (HIGH)
 - [ ] create `internal/wifi/wifi.go` with `WifiApplier` interface: `Apply(ssid, psk string) error`

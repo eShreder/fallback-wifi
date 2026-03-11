@@ -50,7 +50,12 @@ func LoadAuthorizedKeys(path string) ([]TrustedKey, error) {
 			continue
 		}
 
-		cryptoKey := pubKey.(ssh.CryptoPublicKey).CryptoPublicKey()
+		cpk, ok := pubKey.(ssh.CryptoPublicKey)
+		if !ok {
+			skippedUnsup++
+			continue
+		}
+		cryptoKey := cpk.CryptoPublicKey()
 
 		switch k := cryptoKey.(type) {
 		case *rsa.PublicKey:

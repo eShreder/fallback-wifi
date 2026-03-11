@@ -149,6 +149,16 @@ func TestParseNmcliDeviceState(t *testing.T) {
 			want:   false,
 		},
 		{
+			name:   "wlan-mon0 connected should not match monitor interface",
+			output: "wlan-mon0:connected\n",
+			want:   false,
+		},
+		{
+			name:   "wlan0mon connected should not match monitor interface",
+			output: "wlan0mon:connected\n",
+			want:   false,
+		},
+		{
 			name:   "device name containing connected substring",
 			output: "wlan-connected0:disconnected\n",
 			want:   false,

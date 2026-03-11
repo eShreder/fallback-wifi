@@ -41,7 +41,7 @@ func (r *handshakeRateLimit) recordFailure(device string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if len(r.failures) > maxTrackedDevices {
+	if len(r.failures) >= maxTrackedDevices {
 		r.sweepAllLocked()
 	}
 	r.cleanupLocked(device)

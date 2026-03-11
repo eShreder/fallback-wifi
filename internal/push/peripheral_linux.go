@@ -149,7 +149,7 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 	payload, err := c.encrypt(value)
 	if err != nil {
 		fmt.Printf("[BLE] Encryption error: %v\n", err)
-		return dbus.NewError("org.bluez.Error.Failed", []interface{}{err.Error()})
+		return dbus.NewError("org.bluez.Error.Failed", []interface{}{"internal error"})
 	}
 	c.store.mu.Lock()
 	c.store.data = payload

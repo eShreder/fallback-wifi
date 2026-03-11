@@ -100,11 +100,10 @@ func ApplyWifi(ssid, psk string) bool {
 
 	connName := "wifi-push-" + config.SanitizeConnName(ssid)
 
-	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
-	defer cancel()
-
 	// Delete any existing connection with this name (ignore "not found" error)
-	if output, err := exec.CommandContext(ctx, "nmcli", "connection", "delete", connName).CombinedOutput(); err != nil {
+	delCtx, delCancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer delCancel()
+	if output, err := exec.CommandContext(delCtx, "nmcli", "connection", "delete", connName).CombinedOutput(); err != nil {
 		// Only warn if it's not a "not found" error
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() != 10 {
 			fmt.Printf("[WIFI] Warning: delete old connection: %s\n", string(output))
@@ -113,6 +112,8 @@ func ApplyWifi(ssid, psk string) bool {
 
 	// Create connection with explicit WPA-PSK security and autoconnect.
 	// nmcli will write the PSK to a keyfile and NM will auto-activate.
+	addCtx, addCancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer addCancel()
 	args := []string{
 		"connection", "add",
 		"type", "wifi",
@@ -122,13 +123,15 @@ func ApplyWifi(ssid, psk string) bool {
 		"wifi-sec.psk", psk,
 		"connection.autoconnect", "yes",
 	}
-	if output, err := exec.CommandContext(ctx, "nmcli", args...).CombinedOutput(); err != nil {
+	if output, err := exec.CommandContext(addCtx, "nmcli", args...).CombinedOutput(); err != nil {
 		fmt.Printf("[WIFI] Failed to add connection: %s\n", string(output))
 		return false
 	}
 
 	// Explicitly reload connection from disk so NM picks up the PSK
-	if err := exec.CommandContext(ctx, "nmcli", "connection", "reload").Run(); err != nil {
+	reloadCtx, reloadCancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer reloadCancel()
+	if err := exec.CommandContext(reloadCtx, "nmcli", "connection", "reload").Run(); err != nil {
 		fmt.Printf("[WIFI] Warning: reload failed: %v\n", err)
 	}
 

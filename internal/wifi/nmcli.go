@@ -86,8 +86,8 @@ type NmcliApplier struct{}
 
 // Apply connects to a WiFi network using nmcli.
 // Validates SSID/PSK before applying.
-// Uses 'connection add' with autoconnect to properly set security and
-// avoid leaking PSK in /proc/pid/cmdline.
+// Uses 'connection add' with autoconnect so NM stores credentials in a keyfile.
+// Note: PSK is briefly visible in /proc/pid/cmdline during the nmcli invocation.
 func (n *NmcliApplier) Apply(ssid, psk string) error {
 	if err := config.ValidateSSID(ssid); err != nil {
 		return fmt.Errorf("invalid SSID: %w", err)

@@ -33,7 +33,7 @@ func (s *Scanner) connectAndRead(parentCtx context.Context, devicePath dbus.Obje
 		}
 
 		// Restart discovery after processing, but not during shutdown
-		if s.ctx.Err() == nil {
+		if parentCtx.Err() == nil {
 			if err := s.stopDiscovery(); err != nil {
 				fmt.Printf("[BLE] Post-process stop discovery error: %v\n", err)
 			}

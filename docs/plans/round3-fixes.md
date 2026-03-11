@@ -128,8 +128,8 @@
 - [x] verify Linux build: `go build ./cmd/wifi-scanner/`
 
 ### Task 13: [Final] Update documentation
-- [ ] update README.md if any user-facing behavior changed
-- [ ] update docs/reviews/ with "fixed in round3-fixes" notes if desired
+- [x] update README.md if any user-facing behavior changed
+- [x] update docs/reviews/ with "fixed in round3-fixes" notes if desired
 
 ## Technical Details
 

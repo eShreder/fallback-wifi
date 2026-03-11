@@ -197,6 +197,8 @@ The scanner operates in two modes:
 
 WiFi check occurs every `--scan-interval` seconds (default 10). If booted without WiFi — scanner starts BLE scan immediately.
 
+Both `wifi-scanner` and `wifi-push` handle SIGTERM/SIGINT for graceful shutdown (clean BLE disconnect, D-Bus cleanup).
+
 Resources on Pi Zero 2W: ~12 MB RAM, ~0% CPU in idle mode.
 
 ## CLI flags
@@ -248,8 +250,12 @@ cmd/
   wifi-push/main.go               — Mac CLI: key loading, BLE peripheral
   wifi-scanner/main.go            — Pi CLI: key loading, BLE scanner
 internal/
-  ble/scanner.go                  — BLE scan + connect + GATT (Pi, BlueZ D-Bus)
+  ble/scanner.go                  — BLE scanner orchestrator (Pi, BlueZ D-Bus)
+  ble/connection.go               — BLE GATT connect + read logic
+  ble/signals.go                  — D-Bus signal handling
+  ble/wificheck.go                — WiFi state checking (nmcli)
   bluez/adapter.go                — shared BlueZ adapter discovery (D-Bus)
+  bluez/constants.go              — shared BlueZ/D-Bus constants
   config/constants.go             — protocol constants and payload sizes
   config/validate.go              — SSID/PSK validation + conn-name sanitization
   crypto/ecdh.go                  — X25519 ECDH + HKDF + AES-256-GCM encrypt/decrypt
@@ -257,14 +263,17 @@ internal/
   crypto/verify.go                — RSA / Ed25519 signature verification
   keys/authorized_keys.go         — SSH authorized_keys parsing
   keys/private_key.go             — SSH private key loading
+  keys/trusted_key.go             — TrustedKey interface + implementations
   protocol/protocol.go            — payload parsing + decryption (Pi)
   protocol/encrypt.go             — payload assembly + encryption (Mac)
   push/push.go                    — shared types
   push/peripheral_linux.go        — BLE peripheral via BlueZ D-Bus
   push/peripheral_darwin.go       — BLE peripheral via CoreBluetooth (CGo)
   push/peripheral_darwin.m        — Objective-C CoreBluetooth wrapper
+  push/handshake.go               — handshake processing helpers
   push/ratelimit.go               — per-device BLE handshake rate limiting
-  wifi/nmcli.go                   — WiFi setup via nmcli
+  wifi/wifi.go                    — WifiApplier interface
+  wifi/nmcli.go                   — NmcliApplier: WiFi setup via nmcli
 __py-version/                     — old Python version (deprecated)
 ```
 

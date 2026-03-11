@@ -69,11 +69,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 6: Add rate limiting to macOS peripheral (MEDIUM)
-- [ ] in `internal/push/peripheral_darwin.go`, import and use `handshakeRateLimit` from `push/ratelimit.go`
-- [ ] in `goOnHandshake`, check `isBlocked(centralID)` before processing
-- [ ] on invalid handshake, call `recordFailure(centralID)`
-- [ ] write test verifying rate limiter is called (or reuse existing ratelimit tests)
-- [ ] run tests — must pass before next task
+- [x] in `internal/push/peripheral_darwin.go`, import and use `handshakeRateLimit` from `push/ratelimit.go`
+- [x] in `goOnHandshake`, check `isBlocked(centralID)` before processing
+- [x] on invalid handshake, call `recordFailure(centralID)`
+- [x] write test verifying rate limiter is called (or reuse existing ratelimit tests)
+- [x] run tests — must pass before next task
 
 ### Task 7: Clear cryptographic material from memory (MEDIUM)
 - [ ] in `crypto/ecdh.go:DeriveAESKey`, defer-zero `sharedSecret` slice after use

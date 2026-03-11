@@ -21,8 +21,9 @@ import (
 )
 
 var (
-	darwinEncrypt EncryptFunc
-	darwinStore   sync.Map // centralID string -> []byte
+	darwinEncrypt   EncryptFunc
+	darwinStore     sync.Map // centralID string -> []byte
+	darwinRateLimit *handshakeRateLimit
 )
 
 //export goOnHandshake
@@ -30,18 +31,18 @@ func goOnHandshake(centralID *C.char, pubKey unsafe.Pointer, pubKeyLen C.int) C.
 	id := C.GoString(centralID)
 	key := C.GoBytes(pubKey, pubKeyLen)
 
-	if len(key) != 32 {
-		fmt.Printf("[BLE] Invalid handshake from %s: %dB\n", id, len(key))
+	result := processHandshake(id, key, darwinRateLimit, darwinEncrypt)
+	if result.blocked {
+		fmt.Printf("[BLE] Rate limited central %s\n", id)
+		return -1
+	}
+	if result.err != nil {
+		fmt.Printf("[BLE] Handshake error from %s: %v\n", id, result.err)
 		return -1
 	}
 
 	fmt.Printf("[BLE] Handshake from %s\n", id)
-	payload, err := darwinEncrypt(key)
-	if err != nil {
-		fmt.Printf("[BLE] Encryption error: %v\n", err)
-		return -1
-	}
-	darwinStore.Store(id, payload)
+	darwinStore.Store(id, result.payload)
 
 	// Notify subscribed centrals that payload is available
 	C.notifyPayloadSubscribers(unsafe.Pointer(&payload[0]), C.int(len(payload)))
@@ -72,6 +73,7 @@ func goOnPayloadRead(centralID *C.char, outLen *C.int) unsafe.Pointer {
 // RunPeripheral starts a BLE peripheral on macOS via CoreBluetooth.
 func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time.Duration, encrypt EncryptFunc) error {
 	darwinEncrypt = encrypt
+	darwinRateLimit = newHandshakeRateLimit()
 
 	cService := C.CString(serviceUUID)
 	defer C.free(unsafe.Pointer(cService))

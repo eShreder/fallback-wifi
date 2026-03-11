@@ -47,13 +47,13 @@
 - [x] run tests — must pass before next task
 
 ### Task 3: Add context.Context to Scanner.Run for graceful shutdown (MEDIUM)
-- [ ] change `Scanner.Run(scanInterval)` to `Scanner.Run(ctx context.Context, scanInterval)`
-- [ ] replace infinite `for { select {} }` with `ctx.Done()` case
-- [ ] on ctx cancellation: stop discovery, close D-Bus, return nil
-- [ ] update `cmd/wifi-scanner/main.go`: create context with signal.NotifyContext (SIGTERM, SIGINT)
-- [ ] update `cmd/wifi-push/main.go`: add signal handling for graceful peripheral shutdown
-- [ ] write test for Scanner shutdown via context cancellation (mock D-Bus or test extracted logic)
-- [ ] run tests — must pass before next task
+- [x] change `Scanner.Run(scanInterval)` to `Scanner.Run(ctx context.Context, scanInterval)`
+- [x] replace infinite `for { select {} }` with `ctx.Done()` case
+- [x] on ctx cancellation: stop discovery, close D-Bus, return nil
+- [x] update `cmd/wifi-scanner/main.go`: create context with signal.NotifyContext (SIGTERM, SIGINT)
+- [x] update `cmd/wifi-push/main.go`: add signal handling for graceful peripheral shutdown
+- [x] write test for Scanner shutdown via context cancellation (mock D-Bus or test extracted logic)
+- [x] run tests — must pass before next task
 
 ### Task 4: Fix error propagation in ble/scanner.go (HIGH)
 - [ ] change `connectAndRead` to return `error` instead of bare `return`

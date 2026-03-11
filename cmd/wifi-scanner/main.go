@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/fallback-wifi/wifi-scanner/internal/ble"
@@ -56,7 +59,10 @@ func main() {
 	}
 	defer scanner.Close()
 
-	if err := scanner.Run(time.Duration(*scanInterval) * time.Second); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	if err := scanner.Run(ctx, time.Duration(*scanInterval) * time.Second); err != nil {
 		fmt.Fprintf(os.Stderr, "Scanner error: %v\n", err)
 		os.Exit(1)
 	}

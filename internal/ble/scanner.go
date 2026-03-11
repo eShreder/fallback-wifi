@@ -69,8 +69,8 @@ func NewScanner(trustedKeys []keys.TrustedKey, wifiApplier wifi.WifiApplier) (*S
 	}, nil
 }
 
-// Run starts the scanner loop. It blocks until an error occurs.
-func (s *Scanner) Run(scanInterval time.Duration) error {
+// Run starts the scanner loop. It blocks until the context is cancelled or an error occurs.
+func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 	// Subscribe to D-Bus signals
 	if err := s.conn.AddMatchSignal(
 		dbus.WithMatchInterface(dbusOM),
@@ -109,6 +109,10 @@ func (s *Scanner) Run(scanInterval time.Duration) error {
 
 	for {
 		select {
+		case <-ctx.Done():
+			fmt.Println("[SCAN] Shutting down scanner...")
+			s.stopDiscovery()
+			return nil
 		case sig := <-signals:
 			s.handleSignal(sig)
 		case <-ticker.C:

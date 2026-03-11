@@ -1,6 +1,6 @@
 # Binaries
-wifi-push
-wifi-scanner
+/wifi-push
+/wifi-scanner
 *.exe
 
 # IDE

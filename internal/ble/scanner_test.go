@@ -1,7 +1,10 @@
 package ble
 
 import (
+	"context"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -197,5 +200,87 @@ func TestParseNmcliDeviceState(t *testing.T) {
 				t.Errorf("parseNmcliDeviceState(%q) = %v, want %v", tt.output, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestScannerRunContextCancellation verifies that Scanner.Run exits cleanly
+// when the context is cancelled. This requires a D-Bus system bus, so the
+// test is skipped in environments without one (CI, containers).
+func TestScannerRunContextCancellation(t *testing.T) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		t.Skipf("skipping: no system D-Bus available: %v", err)
+	}
+	defer conn.Close()
+
+	s := &Scanner{
+		conn:        conn,
+		adapterPath: "/org/bluez/hci0", // may not exist, but Run will still enter loop
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	var wg sync.WaitGroup
+	var runErr error
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		runErr = s.Run(ctx, 1*time.Second)
+	}()
+
+	// Give Run a moment to enter the select loop, then cancel
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+
+	// Run should return promptly after cancellation
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// success
+	case <-time.After(5 * time.Second):
+		t.Fatal("Scanner.Run did not return after context cancellation")
+	}
+
+	if runErr != nil {
+		t.Errorf("Scanner.Run returned error: %v, want nil", runErr)
+	}
+}
+
+// TestScannerRunPreCancelledContext verifies that Run exits immediately
+// when given an already-cancelled context.
+func TestScannerRunPreCancelledContext(t *testing.T) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		t.Skipf("skipping: no system D-Bus available: %v", err)
+	}
+	defer conn.Close()
+
+	s := &Scanner{
+		conn:        conn,
+		adapterPath: "/org/bluez/hci0",
+		deviceSeen:  make(map[string]time.Time),
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // cancel immediately
+
+	done := make(chan error, 1)
+	go func() {
+		done <- s.Run(ctx, 1*time.Second)
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("Scanner.Run returned error: %v, want nil on cancelled context", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Scanner.Run did not return with pre-cancelled context")
 	}
 }

@@ -38,10 +38,10 @@
 - [x] run tests — must pass before next task
 
 ### Task 2: Add BLE payload size limit (CRITICAL #2)
-- [ ] in `internal/ble/scanner.go:369`, after reading `raw`, add size check: reject if `len(raw) > MaxPayloadSize`
-- [ ] add `MaxPayloadSize = 16 * 1024` constant in `internal/config/constants.go`
-- [ ] add log message when payload rejected as too large
-- [ ] run tests — must pass before next task
+- [x] in `internal/ble/scanner.go:369`, after reading `raw`, add size check: reject if `len(raw) > MaxPayloadSize`
+- [x] add `MaxPayloadSize = 16 * 1024` constant in `internal/config/constants.go`
+- [x] add log message when payload rejected as too large
+- [x] run tests — must pass before next task
 
 ### Task 3: Replace handshake/payload sleep with BLE notification (CRITICAL #3)
 - [ ] in `internal/ble/scanner.go:364`, remove `time.Sleep(payloadComputeWait)`

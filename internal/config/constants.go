@@ -36,3 +36,6 @@ const (
 
 // MaxSignatureSize is the upper bound for accepted signatures (RSA-4096 = 512B).
 const MaxSignatureSize = 1024
+
+// MaxPayloadSize is the upper bound for BLE payloads (16 KiB) to prevent memory exhaustion.
+const MaxPayloadSize = 16 * 1024

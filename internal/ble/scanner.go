@@ -370,6 +370,10 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		fmt.Printf("[BLE] Read payload error: %v\n", err)
 		return
 	}
+	if len(raw) > config.MaxPayloadSize {
+		fmt.Printf("[BLE] Payload too large (%d bytes, max %d) — rejecting\n", len(raw), config.MaxPayloadSize)
+		return
+	}
 	fmt.Printf("[BLE] Read %d bytes (encrypted)\n", len(raw))
 
 	// Decrypt and verify

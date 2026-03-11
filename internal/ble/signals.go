@@ -106,7 +106,7 @@ func (s *Scanner) checkDevice(path dbus.ObjectPath, properties map[string]dbus.V
 	fmt.Printf("[SCAN] Found wifi-push device: %s (%s)\n", name, path)
 
 	go func() {
-		if err := s.connectAndRead(path); err != nil {
+		if err := s.connectAndRead(s.ctx, path); err != nil {
 			fmt.Printf("[BLE] connectAndRead failed for %s: %v\n", path, err)
 		}
 	}()

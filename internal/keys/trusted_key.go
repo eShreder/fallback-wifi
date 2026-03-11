@@ -31,6 +31,9 @@ type Ed25519TrustedKey struct {
 }
 
 func (k *Ed25519TrustedKey) Verify(data, sig []byte) bool {
+	if len(sig) != ed25519.SignatureSize {
+		return false
+	}
 	return ed25519.Verify(k.Key, data, sig)
 }
 

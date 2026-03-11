@@ -15,8 +15,8 @@ import (
 	"github.com/fallback-wifi/wifi-scanner/internal/wifi"
 )
 
-func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) error {
-	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
+func (s *Scanner) connectAndRead(parentCtx context.Context, devicePath dbus.ObjectPath) error {
+	ctx, cancel := context.WithTimeout(parentCtx, connectTimeout)
 	defer cancel()
 
 	defer func() {

@@ -17,12 +17,6 @@ import (
 )
 
 const (
-	gattMgrFace = bluez.GattMgr
-	leAdvMgr    = bluez.LEAdvMgr
-	gattSvc     = bluez.GattSvc
-	gattChrc    = bluez.GattChrc
-	leAdv       = bluez.LEAdv
-
 	basePath      = "/org/wifi_push"
 	svcPath       = "/org/wifi_push/svc0"
 	handshakePath = "/org/wifi_push/svc0/chr0"
@@ -36,7 +30,7 @@ type advertisement struct {
 }
 
 func (a *advertisement) GetAll(iface string) (map[string]dbus.Variant, *dbus.Error) {
-	if iface != leAdv {
+	if iface != bluez.LEAdv {
 		return nil, nil
 	}
 	return map[string]dbus.Variant{
@@ -65,7 +59,7 @@ type service struct {
 }
 
 func (s *service) GetAll(iface string) (map[string]dbus.Variant, *dbus.Error) {
-	if iface != gattSvc {
+	if iface != bluez.GattSvc {
 		return nil, nil
 	}
 	return map[string]dbus.Variant{
@@ -101,7 +95,7 @@ type payloadStore struct {
 }
 
 func (c *handshakeCharacteristic) GetAll(iface string) (map[string]dbus.Variant, *dbus.Error) {
-	if iface != gattChrc {
+	if iface != bluez.GattChrc {
 		return nil, nil
 	}
 	return map[string]dbus.Variant{
@@ -131,33 +125,30 @@ func deviceFromOptions(options map[string]dbus.Variant) string {
 func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]dbus.Variant) *dbus.Error {
 	device := deviceFromOptions(options)
 
-	if c.rateLimit.isBlocked(device) {
+	result := processHandshake(device, value, c.rateLimit, c.encrypt)
+	if result.blocked {
 		fmt.Printf("[BLE] Rate limited device %s\n", device)
 		return dbus.NewError("org.bluez.Error.NotPermitted", nil)
 	}
-
-	if len(value) != 32 {
-		c.rateLimit.recordFailure(device)
-		fmt.Printf("[BLE] Invalid handshake: %dB from %s\n", len(value), device)
-		return dbus.NewError("org.bluez.Error.InvalidValueLength", nil)
+	if result.err != nil {
+		fmt.Printf("[BLE] Handshake error from %s: %v\n", device, result.err)
+		if result.payload == nil && len(value) != 32 {
+			return dbus.NewError("org.bluez.Error.InvalidValueLength", nil)
+		}
+		return dbus.NewError("org.bluez.Error.Failed", []interface{}{"internal error"})
 	}
 	fmt.Println("[BLE] Handshake received")
 
-	payload, err := c.encrypt(value)
-	if err != nil {
-		fmt.Printf("[BLE] Encryption error: %v\n", err)
-		return dbus.NewError("org.bluez.Error.Failed", []interface{}{"internal error"})
-	}
 	c.store.mu.Lock()
-	c.store.data = payload
+	c.store.data = result.payload
 	c.store.mu.Unlock()
 
 	// Emit PropertiesChanged so BlueZ sends a BLE notification to the central
 	if c.conn != nil {
 		if err := c.conn.Emit(dbus.ObjectPath(payloadPath),
 			bluez.DbusProp+".PropertiesChanged",
-			gattChrc,
-			map[string]dbus.Variant{"Value": dbus.MakeVariant(payload)},
+			bluez.GattChrc,
+			map[string]dbus.Variant{"Value": dbus.MakeVariant(result.payload)},
 			[]string{}); err != nil {
 			fmt.Printf("[BLE] PropertiesChanged emit error: %v\n", err)
 		}
@@ -172,7 +163,7 @@ type payloadCharacteristic struct {
 }
 
 func (c *payloadCharacteristic) GetAll(iface string) (map[string]dbus.Variant, *dbus.Error) {
-	if iface != gattChrc {
+	if iface != bluez.GattChrc {
 		return nil, nil
 	}
 	return map[string]dbus.Variant{
@@ -220,14 +211,14 @@ type application struct {
 }
 
 func (a *application) GetManagedObjects() (map[dbus.ObjectPath]map[string]map[string]dbus.Variant, *dbus.Error) {
-	svcProps, _ := a.svc.GetAll(gattSvc)
-	hsProps, _ := a.hsChrc.GetAll(gattChrc)
-	plProps, _ := a.plChrc.GetAll(gattChrc)
+	svcProps, _ := a.svc.GetAll(bluez.GattSvc)
+	hsProps, _ := a.hsChrc.GetAll(bluez.GattChrc)
+	plProps, _ := a.plChrc.GetAll(bluez.GattChrc)
 
 	return map[dbus.ObjectPath]map[string]map[string]dbus.Variant{
-		dbus.ObjectPath(svcPath):       {gattSvc: svcProps},
-		dbus.ObjectPath(handshakePath): {gattChrc: hsProps},
-		dbus.ObjectPath(payloadPath):   {gattChrc: plProps},
+		dbus.ObjectPath(svcPath):       {bluez.GattSvc: svcProps},
+		dbus.ObjectPath(handshakePath): {bluez.GattChrc: hsProps},
+		dbus.ObjectPath(payloadPath):   {bluez.GattChrc: plProps},
 	}, nil
 }
 
@@ -263,7 +254,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	}
 	defer conn.Close()
 
-	adapterPath, err := bluez.FindAdapter(conn, gattMgrFace, leAdvMgr)
+	adapterPath, err := bluez.FindAdapter(conn, bluez.GattMgr, bluez.LEAdvMgr)
 	if err != nil {
 		return err
 	}
@@ -285,13 +276,13 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 		{app, basePath, bluez.DbusOM},
 		{introspect.Introspectable(introspectXML), basePath, "org.freedesktop.DBus.Introspectable"},
 		{svc, svcPath, bluez.DbusProp},
-		{hsChrc, handshakePath, gattChrc},
+		{hsChrc, handshakePath, bluez.GattChrc},
 		{hsChrc, handshakePath, bluez.DbusProp},
 		{introspect.Introspectable(chrcIntrospectXML), handshakePath, "org.freedesktop.DBus.Introspectable"},
-		{plChrc, payloadPath, gattChrc},
+		{plChrc, payloadPath, bluez.GattChrc},
 		{plChrc, payloadPath, bluez.DbusProp},
 		{introspect.Introspectable(chrcIntrospectXML), payloadPath, "org.freedesktop.DBus.Introspectable"},
-		{ad, adPath, leAdv},
+		{ad, adPath, bluez.LEAdv},
 		{ad, adPath, bluez.DbusProp},
 	} {
 		if err := conn.Export(exp.obj, exp.path, exp.iface); err != nil {
@@ -301,7 +292,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 
 	// Register GATT application
 	gattMgr := conn.Object(bluez.BluezBus, adapterPath)
-	call := gattMgr.Call(gattMgrFace+".RegisterApplication", 0,
+	call := gattMgr.Call(bluez.GattMgr+".RegisterApplication", 0,
 		dbus.ObjectPath(basePath), map[string]dbus.Variant{})
 	if call.Err != nil {
 		return fmt.Errorf("register GATT application: %w", call.Err)
@@ -310,7 +301,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 
 	// Register advertisement
 	advMgr := conn.Object(bluez.BluezBus, adapterPath)
-	call = advMgr.Call(leAdvMgr+".RegisterAdvertisement", 0,
+	call = advMgr.Call(bluez.LEAdvMgr+".RegisterAdvertisement", 0,
 		dbus.ObjectPath(adPath), map[string]dbus.Variant{})
 	if call.Err != nil {
 		return fmt.Errorf("register advertisement: %w", call.Err)
@@ -331,10 +322,10 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	signal.Stop(sigCh)
 
 	// Cleanup
-	if err := advMgr.Call(leAdvMgr+".UnregisterAdvertisement", 0, dbus.ObjectPath(adPath)).Err; err != nil {
+	if err := advMgr.Call(bluez.LEAdvMgr+".UnregisterAdvertisement", 0, dbus.ObjectPath(adPath)).Err; err != nil {
 		fmt.Printf("[BLE] Unregister advertisement warning: %v\n", err)
 	}
-	if err := gattMgr.Call(gattMgrFace+".UnregisterApplication", 0, dbus.ObjectPath(basePath)).Err; err != nil {
+	if err := gattMgr.Call(bluez.GattMgr+".UnregisterApplication", 0, dbus.ObjectPath(basePath)).Err; err != nil {
 		fmt.Printf("[BLE] Unregister application warning: %v\n", err)
 	}
 	fmt.Println("[BLE] Stopped")

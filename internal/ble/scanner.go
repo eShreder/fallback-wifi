@@ -30,6 +30,7 @@ type Scanner struct {
 	trustedKeys []keys.TrustedKey
 	wifiApplier wifi.WifiApplier
 
+	ctx         context.Context // set by Run, used by background goroutines
 	mu          sync.Mutex
 	processing  bool
 	discovering bool
@@ -62,6 +63,8 @@ func NewScanner(trustedKeys []keys.TrustedKey, wifiApplier wifi.WifiApplier) (*S
 
 // Run starts the scanner loop. It blocks until the context is cancelled or an error occurs.
 func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
+	s.ctx = ctx
+
 	// Subscribe to D-Bus signals
 	if err := s.conn.AddMatchSignal(
 		dbus.WithMatchInterface(bluez.DbusOM),
@@ -113,7 +116,10 @@ func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 		case <-ticker.C:
 			if isWifiConnected() {
 				// WiFi is up — stop scanning, save power
-				if s.discovering {
+				s.mu.Lock()
+				disc := s.discovering
+				s.mu.Unlock()
+				if disc {
 					fmt.Println("[SCAN] WiFi connected, stopping BLE scan")
 					if err := s.stopDiscovery(); err != nil {
 						fmt.Printf("[SCAN] Stop discovery error: %v\n", err)
@@ -181,7 +187,6 @@ func (s *Scanner) startScan() error {
 func (s *Scanner) stopDiscovery() error {
 	s.mu.Lock()
 	wasDiscovering := s.discovering
-	s.discovering = false
 	s.mu.Unlock()
 
 	if wasDiscovering {
@@ -189,6 +194,9 @@ func (s *Scanner) stopDiscovery() error {
 		if err := adapter.Call(bluez.AdapterIface+".StopDiscovery", 0).Err; err != nil {
 			return fmt.Errorf("stop discovery: %w", err)
 		}
+		s.mu.Lock()
+		s.discovering = false
+		s.mu.Unlock()
 	}
 	return nil
 }

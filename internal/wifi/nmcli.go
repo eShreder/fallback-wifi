@@ -156,9 +156,3 @@ func (n *NmcliApplier) Apply(ssid, psk string) error {
 	markApplied(ssid)
 	return nil
 }
-
-// ApplyWifi is a convenience function wrapping NmcliApplier.Apply.
-// Deprecated: Use NmcliApplier directly for better testability.
-func ApplyWifi(ssid, psk string) bool {
-	return (&NmcliApplier{}).Apply(ssid, psk) == nil
-}

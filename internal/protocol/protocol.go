@@ -33,6 +33,8 @@ func ValidateWifiConfig(cfg *WifiConfig) error {
 //
 //	[32B mac_eph_pub][12B nonce][2B ct_len][ciphertext+GCM_tag][2B sig_len][signature]
 func DecryptAndVerify(raw []byte, piPrivKey [32]byte, trustedKeys []keys.TrustedKey) (*WifiConfig, error) {
+	// piPrivKey is by value — this zeroes our local copy only (defense-in-depth).
+	// The caller is responsible for zeroing its own copy.
 	defer func() {
 		for i := range piPrivKey {
 			piPrivKey[i] = 0

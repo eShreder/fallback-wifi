@@ -211,7 +211,7 @@ wifi-push [flags]
   --ssid STRING            WiFi SSID (required)
   --password STRING        WiFi password (or WIFI_PUSH_PASSWORD env; otherwise — prompt)
   --key PATH               path to SSH private key (default ~/.ssh/id_rsa)
-  --duration N             broadcast duration in seconds (default 120)
+  --duration N             broadcast duration in seconds (default 120, range 10-3600)
 ```
 
 ### wifi-scanner
@@ -220,7 +220,7 @@ wifi-push [flags]
 wifi-scanner [flags]
 
   --authorized-keys PATH   path to authorized_keys (default ~/.ssh/authorized_keys)
-  --scan-interval N        seconds between scans (default 10)
+  --scan-interval N        seconds between scans (default 10, range 1-300)
 ```
 
 Environment variable `WIFI_PUSH_AUTHORIZED_KEYS` is also supported.

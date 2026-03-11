@@ -35,6 +35,11 @@ func EncryptPayload(ssid, psk string, signer crypto.Signer, peerEphPubKey []byte
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		for i := range aesKey {
+			aesKey[i] = 0
+		}
+	}()
 
 	// Encrypt JSON payload
 	plaintext, err := json.Marshal(struct {

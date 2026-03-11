@@ -36,11 +36,6 @@ func main() {
 		*authorizedKeys = envPath
 	}
 
-	if _, err := os.Stat(*authorizedKeys); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "authorized_keys not found: %s\n", *authorizedKeys)
-		os.Exit(1)
-	}
-
 	trustedKeys, err := keys.LoadAuthorizedKeys(*authorizedKeys)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to load keys: %v\n", err)

@@ -83,11 +83,6 @@ func main() {
 	defer stop()
 
 	// Load private key
-	if _, err := os.Stat(*keyPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Private key not found: %s\n", *keyPath)
-		os.Exit(1)
-	}
-
 	signer, err := keys.LoadPrivateKey(*keyPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to load private key: %v\n", err)

@@ -138,7 +138,7 @@ func TestConnectAndReadReturnsError(t *testing.T) {
 		deviceSeen:  make(map[string]time.Time),
 	}
 
-	err = s.connectAndRead("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF")
+	err = s.connectAndRead(context.Background(), "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF")
 	if err == nil {
 		t.Error("connectAndRead() on closed connection should return error, got nil")
 	}

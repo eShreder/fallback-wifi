@@ -37,6 +37,7 @@ type Scanner struct {
 	conn        *dbus.Conn
 	adapterPath dbus.ObjectPath
 	trustedKeys []keys.TrustedKey
+	wifiApplier wifi.WifiApplier
 
 	mu          sync.Mutex
 	processing  bool
@@ -45,7 +46,7 @@ type Scanner struct {
 }
 
 // NewScanner creates a new BLE scanner connected to the system D-Bus.
-func NewScanner(trustedKeys []keys.TrustedKey) (*Scanner, error) {
+func NewScanner(trustedKeys []keys.TrustedKey, wifiApplier wifi.WifiApplier) (*Scanner, error) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return nil, fmt.Errorf("connect system bus: %w", err)
@@ -63,6 +64,7 @@ func NewScanner(trustedKeys []keys.TrustedKey) (*Scanner, error) {
 		conn:        conn,
 		adapterPath: adapterPath,
 		trustedKeys: trustedKeys,
+		wifiApplier: wifiApplier,
 		deviceSeen:  make(map[string]time.Time),
 	}, nil
 }
@@ -403,7 +405,9 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		return
 	}
 
-	wifi.ApplyWifi(cfg.SSID, cfg.PSK)
+	if err := s.wifiApplier.Apply(cfg.SSID, cfg.PSK); err != nil {
+		fmt.Printf("[WIFI] Apply failed: %v\n", err)
+	}
 }
 
 func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.ObjectPath) error {

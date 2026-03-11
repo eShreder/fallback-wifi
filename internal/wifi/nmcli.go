@@ -81,18 +81,19 @@ func MaskSSID(ssid string) string {
 	return "***"
 }
 
-// ApplyWifi connects to a WiFi network using nmcli.
+// NmcliApplier implements WifiApplier using nmcli.
+type NmcliApplier struct{}
+
+// Apply connects to a WiFi network using nmcli.
 // Validates SSID/PSK before applying.
 // Uses 'connection add' with autoconnect to properly set security and
 // avoid leaking PSK in /proc/pid/cmdline.
-func ApplyWifi(ssid, psk string) bool {
+func (n *NmcliApplier) Apply(ssid, psk string) error {
 	if err := config.ValidateSSID(ssid); err != nil {
-		fmt.Printf("[WIFI] Invalid SSID: %v\n", err)
-		return false
+		return fmt.Errorf("invalid SSID: %w", err)
 	}
 	if err := config.ValidatePSK(psk); err != nil {
-		fmt.Printf("[WIFI] Invalid PSK: %v\n", err)
-		return false
+		return fmt.Errorf("invalid PSK: %w", err)
 	}
 
 	masked := MaskSSID(ssid)
@@ -124,8 +125,7 @@ func ApplyWifi(ssid, psk string) bool {
 		"connection.autoconnect", "yes",
 	}
 	if output, err := exec.CommandContext(addCtx, "nmcli", args...).CombinedOutput(); err != nil {
-		fmt.Printf("[WIFI] Failed to add connection: %s\n", string(output))
-		return false
+		return fmt.Errorf("failed to add connection: %s", string(output))
 	}
 
 	// Explicitly reload connection from disk so NM picks up the PSK
@@ -149,10 +149,16 @@ func ApplyWifi(ssid, psk string) bool {
 		if out, delErr := exec.CommandContext(cleanupCtx, "nmcli", "connection", "delete", connName).CombinedOutput(); delErr != nil {
 			fmt.Printf("[WIFI] Warning: cleanup delete failed: %s\n", string(out))
 		}
-		return false
+		return fmt.Errorf("failed to activate connection: %s", string(output))
 	}
 
 	fmt.Printf("[WIFI] Connected to '%s'!\n", masked)
 	markApplied(ssid)
-	return true
+	return nil
+}
+
+// ApplyWifi is a convenience function wrapping NmcliApplier.Apply.
+// Deprecated: Use NmcliApplier directly for better testability.
+func ApplyWifi(ssid, psk string) bool {
+	return (&NmcliApplier{}).Apply(ssid, psk) == nil
 }

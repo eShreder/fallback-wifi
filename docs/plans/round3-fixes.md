@@ -38,13 +38,13 @@
 - [x] run tests — must pass before next task
 
 ### Task 2: Add WifiApplier interface for testability (HIGH)
-- [ ] create `internal/wifi/wifi.go` with `WifiApplier` interface: `Apply(ssid, psk string) error`
-- [ ] change `ApplyWifi` to return `error` instead of `bool` (fix API — MEDIUM #5)
-- [ ] create `NmcliApplier` struct implementing `WifiApplier` that wraps current `ApplyWifi` logic
-- [ ] update `ble/scanner.go` to accept `WifiApplier` interface in `NewScanner()`
-- [ ] update `cmd/wifi-scanner/main.go` to pass `&wifi.NmcliApplier{}` to scanner
-- [ ] write test for `NmcliApplier` with mock exec (extract command runner if feasible)
-- [ ] run tests — must pass before next task
+- [x] create `internal/wifi/wifi.go` with `WifiApplier` interface: `Apply(ssid, psk string) error`
+- [x] change `ApplyWifi` to return `error` instead of `bool` (fix API — MEDIUM #5)
+- [x] create `NmcliApplier` struct implementing `WifiApplier` that wraps current `ApplyWifi` logic
+- [x] update `ble/scanner.go` to accept `WifiApplier` interface in `NewScanner()`
+- [x] update `cmd/wifi-scanner/main.go` to pass `&wifi.NmcliApplier{}` to scanner
+- [x] write test for `NmcliApplier` with mock exec (extract command runner if feasible)
+- [x] run tests — must pass before next task
 
 ### Task 3: Add context.Context to Scanner.Run for graceful shutdown (MEDIUM)
 - [ ] change `Scanner.Run(scanInterval)` to `Scanner.Run(ctx context.Context, scanInterval)`

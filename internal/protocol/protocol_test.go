@@ -44,9 +44,6 @@ func TestEncryptDecryptRoundTrip_Ed25519(t *testing.T) {
 	if cfg.PSK != "password123" {
 		t.Errorf("PSK = %q, want %q", cfg.PSK, "password123")
 	}
-	if cfg.TS == 0 {
-		t.Error("timestamp is zero")
-	}
 }
 
 func TestDecryptAndVerify_WrongKey(t *testing.T) {
@@ -121,6 +118,31 @@ func TestDecryptAndVerify_InvalidCtLen(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "exceeds") {
 		t.Errorf("error = %v, want 'exceeds'", err)
+	}
+}
+
+func TestWifiConfig_NoTSField(t *testing.T) {
+	// Verify WifiConfig only contains SSID and PSK — no timestamp field.
+	// Ephemeral ECDH keys prevent replay, making timestamps unnecessary.
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	piKP, _ := crypto.GenerateECDHKeypair()
+
+	payload, err := EncryptPayload("MySSID", "secret", priv, piKP.PublicKey[:])
+	if err != nil {
+		t.Fatalf("EncryptPayload: %v", err)
+	}
+
+	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	cfg, err := DecryptAndVerify(payload, piKP.PrivateKey, trusted)
+	if err != nil {
+		t.Fatalf("DecryptAndVerify: %v", err)
+	}
+
+	if cfg.SSID != "MySSID" {
+		t.Errorf("SSID = %q, want %q", cfg.SSID, "MySSID")
+	}
+	if cfg.PSK != "secret" {
+		t.Errorf("PSK = %q, want %q", cfg.PSK, "secret")
 	}
 }
 

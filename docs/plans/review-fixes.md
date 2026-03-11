@@ -90,10 +90,10 @@
 - [x] run tests — must pass before next task
 
 ### Task 10: Handle unused TS field in WifiConfig (MEDIUM #11)
-- [ ] remove `TS` field from `WifiConfig` struct in `internal/protocol/protocol.go:17` if not needed
-- [ ] or: remove timestamp from JSON payload assembly in `internal/protocol/encrypt.go`
-- [ ] update protocol tests if struct changes
-- [ ] run tests — must pass before next task
+- [x] remove `TS` field from `WifiConfig` struct in `internal/protocol/protocol.go:17` if not needed
+- [x] or: remove timestamp from JSON payload assembly in `internal/protocol/encrypt.go`
+- [x] update protocol tests if struct changes
+- [x] run tests — must pass before next task
 
 ### Task 11: Extract shared findAdapter to internal/bluez (MEDIUM #12)
 - [ ] create `internal/bluez/adapter.go` with shared `FindAdapter(conn *dbus.Conn) (dbus.ObjectPath, error)`

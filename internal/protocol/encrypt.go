@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/fallback-wifi/wifi-scanner/internal/config"
 	wcrypto "github.com/fallback-wifi/wifi-scanner/internal/crypto"
@@ -36,8 +35,7 @@ func EncryptPayload(ssid, psk string, signer crypto.Signer, peerEphPubKey []byte
 	plaintext, err := json.Marshal(struct {
 		SSID string `json:"ssid"`
 		PSK  string `json:"psk"`
-		TS   int64  `json:"ts"`
-	}{ssid, psk, time.Now().Unix()})
+	}{ssid, psk})
 	if err != nil {
 		return nil, fmt.Errorf("marshal payload: %w", err)
 	}

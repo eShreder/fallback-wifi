@@ -14,7 +14,6 @@ import (
 type WifiConfig struct {
 	SSID string `json:"ssid"`
 	PSK  string `json:"psk"`
-	TS   int64  `json:"ts"`
 }
 
 // DecryptAndVerify parses the binary payload, verifies signature, decrypts, and returns WiFi config.
@@ -78,10 +77,6 @@ func DecryptAndVerify(raw []byte, piPrivKey [32]byte, trustedKeys []keys.Trusted
 	if err := json.Unmarshal(plaintext, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config JSON: %w", err)
 	}
-
-	// Note: timestamp check removed — ephemeral ECDH keys already prevent replay.
-	// Each handshake generates a unique shared secret, so replaying old payloads
-	// is impossible without the original Pi's ephemeral private key.
 
 	return &cfg, nil
 }

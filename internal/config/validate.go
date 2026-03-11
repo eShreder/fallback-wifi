@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // ValidateSSID checks that SSID is within IEEE 802.11 bounds and contains no control characters.
 func ValidateSSID(ssid string) error {
@@ -16,6 +19,22 @@ func ValidateSSID(ssid string) error {
 		}
 	}
 	return nil
+}
+
+// SanitizeConnName strips shell metacharacters from an SSID for use as an nmcli con-name.
+// Dangerous characters are replaced with '-'.
+func SanitizeConnName(ssid string) string {
+	const metachars = `"';$` + "`|&\\<>(){}[]"
+	var b strings.Builder
+	b.Grow(len(ssid))
+	for _, r := range ssid {
+		if strings.ContainsRune(metachars, r) {
+			b.WriteRune('-')
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // ValidatePSK checks that PSK is within WPA2 bounds.

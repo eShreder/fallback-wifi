@@ -31,11 +31,11 @@
 ## Implementation Steps
 
 ### Task 1: Sanitize SSID for nmcli con-name (CRITICAL #1)
-- [ ] in `internal/wifi/nmcli.go:98`, replace `connName := "wifi-push-" + ssid` with a sanitized version (strip or replace `"`, `'`, `;`, `$`, `` ` ``, `|`, `&`, `\`, `<`, `>`, `(`, `)` chars)
-- [ ] add `SanitizeConnName(ssid string) string` helper in `internal/config/validate.go`
-- [ ] write tests for `SanitizeConnName` — normal SSID, SSID with metacharacters, unicode SSID
-- [ ] write test that `ApplyWifi` rejects empty SSID after sanitization
-- [ ] run tests — must pass before next task
+- [x] in `internal/wifi/nmcli.go:98`, replace `connName := "wifi-push-" + ssid` with a sanitized version (strip or replace `"`, `'`, `;`, `$`, `` ` ``, `|`, `&`, `\`, `<`, `>`, `(`, `)` chars)
+- [x] add `SanitizeConnName(ssid string) string` helper in `internal/config/validate.go`
+- [x] write tests for `SanitizeConnName` — normal SSID, SSID with metacharacters, unicode SSID
+- [x] write test that `ApplyWifi` rejects empty SSID after sanitization
+- [x] run tests — must pass before next task
 
 ### Task 2: Add BLE payload size limit (CRITICAL #2)
 - [ ] in `internal/ble/scanner.go:369`, after reading `raw`, add size check: reject if `len(raw) > MaxPayloadSize`

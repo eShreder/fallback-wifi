@@ -95,7 +95,7 @@ func ApplyWifi(ssid, psk string) bool {
 	masked := maskSSID(ssid)
 	fmt.Printf("[WIFI] Connecting to '%s'...\n", masked)
 
-	connName := "wifi-push-" + ssid
+	connName := "wifi-push-" + config.SanitizeConnName(ssid)
 
 	// Delete any existing connection with this name (ignore "not found" error)
 	if output, err := exec.Command("nmcli", "connection", "delete", connName).CombinedOutput(); err != nil {

@@ -39,6 +39,58 @@ func TestValidateSSID(t *testing.T) {
 	}
 }
 
+func TestSanitizeConnNameWithValidation(t *testing.T) {
+	// Empty SSID is rejected by ValidateSSID before SanitizeConnName is reached.
+	err := ValidateSSID("")
+	if err == nil {
+		t.Error("ValidateSSID(\"\") should reject empty SSID")
+	}
+
+	// SSID of all metacharacters passes validation (they're printable)
+	// but produces a safe conn name of all dashes.
+	allMeta := ";|&"
+	if err := ValidateSSID(allMeta); err != nil {
+		t.Fatalf("ValidateSSID(%q) unexpected error: %v", allMeta, err)
+	}
+	sanitized := SanitizeConnName(allMeta)
+	if sanitized != "---" {
+		t.Errorf("SanitizeConnName(%q) = %q, want %q", allMeta, sanitized, "---")
+	}
+}
+
+func TestSanitizeConnName(t *testing.T) {
+	tests := []struct {
+		name string
+		ssid string
+		want string
+	}{
+		{"normal SSID", "MyNetwork", "MyNetwork"},
+		{"spaces ok", "My Network", "My Network"},
+		{"metachar semicolon", "net;rm -rf /", "net-rm -rf /"},
+		{"metachar dollar", "net$HOME", "net-HOME"},
+		{"metachar backtick", "net`cmd`", "net-cmd-"},
+		{"metachar pipe", "net|cat", "net-cat"},
+		{"metachar ampersand", "net&&cmd", "net--cmd"},
+		{"metachar backslash", `net\path`, "net-path"},
+		{"metachar angle brackets", "net<>foo", "net--foo"},
+		{"metachar parens", "net(1)", "net-1-"},
+		{"metachar braces", "net{1}", "net-1-"},
+		{"metachar brackets", "net[1]", "net-1-"},
+		{"metachar quotes", `net"'foo`, "net--foo"},
+		{"all metacharacters", `"';$` + "`|&\\<>(){}[]", strings.Repeat("-", 16)},
+		{"unicode ok", "Кафе-WiFi", "Кафе-WiFi"},
+		{"empty string", "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := SanitizeConnName(tt.ssid)
+			if got != tt.want {
+				t.Errorf("SanitizeConnName(%q) = %q, want %q", tt.ssid, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestValidatePSK(t *testing.T) {
 	tests := []struct {
 		name    string

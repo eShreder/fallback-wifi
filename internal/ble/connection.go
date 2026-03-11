@@ -32,12 +32,14 @@ func (s *Scanner) connectAndRead(parentCtx context.Context, devicePath dbus.Obje
 			fmt.Printf("[BLE] RemoveDevice warning: %v\n", err)
 		}
 
-		// Restart discovery after processing
-		if err := s.stopDiscovery(); err != nil {
-			fmt.Printf("[BLE] Post-process stop discovery error: %v\n", err)
-		}
-		if err := s.startScan(); err != nil {
-			fmt.Printf("[BLE] Post-process start scan error: %v\n", err)
+		// Restart discovery after processing, but not during shutdown
+		if s.ctx.Err() == nil {
+			if err := s.stopDiscovery(); err != nil {
+				fmt.Printf("[BLE] Post-process stop discovery error: %v\n", err)
+			}
+			if err := s.startScan(); err != nil {
+				fmt.Printf("[BLE] Post-process start scan error: %v\n", err)
+			}
 		}
 	}()
 

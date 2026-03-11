@@ -44,8 +44,11 @@ func goOnHandshake(centralID *C.char, pubKey unsafe.Pointer, pubKeyLen C.int) C.
 	fmt.Printf("[BLE] Handshake from %s\n", id)
 	darwinStore.Store(id, result.payload)
 
-	// Notify subscribed centrals that payload is available
-	C.notifyPayloadSubscribers(unsafe.Pointer(&result.payload[0]), C.int(len(result.payload)))
+	// Notify subscribed centrals that payload is available.
+	// Use C.CBytes to comply with CGo pointer passing rules.
+	cdata := C.CBytes(result.payload)
+	C.notifyPayloadSubscribers(cdata, C.int(len(result.payload)))
+	C.free(cdata)
 
 	return 0
 }

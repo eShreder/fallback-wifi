@@ -192,6 +192,11 @@ func (s *Scanner) stopDiscovery() error {
 	if wasDiscovering {
 		adapter := s.conn.Object(bluez.BluezBus, s.adapterPath)
 		if err := adapter.Call(bluez.AdapterIface+".StopDiscovery", 0).Err; err != nil {
+			// Reset discovering flag even on failure so scanner can
+			// attempt recovery on the next tick instead of getting stuck.
+			s.mu.Lock()
+			s.discovering = false
+			s.mu.Unlock()
 			return fmt.Errorf("stop discovery: %w", err)
 		}
 		s.mu.Lock()

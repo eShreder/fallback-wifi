@@ -143,7 +143,6 @@ void stopPeripheral(void) {
 void notifyPayloadSubscribers(const void *data, int dataLen) {
     if (delegate && delegate.payloadChar && delegate.manager) {
         NSData *nsData = [NSData dataWithBytes:data length:dataLen];
-        delegate.payloadChar.value = nsData;
         [delegate.manager updateValue:nsData
                     forCharacteristic:delegate.payloadChar
                  onSubscribedCentrals:nil];

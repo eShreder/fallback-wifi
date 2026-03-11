@@ -311,12 +311,15 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 
 	// Connect via LE
 	fmt.Println("[BLE] Connecting...")
-	if err := device.Call(deviceIface+".Connect", 0).Err; err != nil {
+	if err := device.CallWithContext(ctx, deviceIface+".Connect", 0).Err; err != nil {
 		fmt.Printf("[BLE] Connect error: %v\n", err)
 		return
 	}
 	defer func() {
-		if err := device.Call(deviceIface+".Disconnect", 0).Err; err != nil {
+		// Use a short timeout for disconnect — don't block cleanup indefinitely.
+		disconnCtx, disconnCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer disconnCancel()
+		if err := device.CallWithContext(disconnCtx, deviceIface+".Disconnect", 0).Err; err != nil {
 			fmt.Printf("[BLE] Disconnect warning: %v\n", err)
 		}
 	}()
@@ -327,20 +330,10 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		return
 	}
 
-	if ctx.Err() != nil {
-		fmt.Printf("[BLE] Connect timeout exceeded\n")
-		return
-	}
-
 	// Find GATT characteristics
 	handshakePath, payloadPath, err := s.findCharacteristics()
 	if err != nil {
 		fmt.Printf("[BLE] %v\n", err)
-		return
-	}
-
-	if ctx.Err() != nil {
-		fmt.Printf("[BLE] Connect timeout exceeded\n")
 		return
 	}
 
@@ -364,7 +357,7 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	handshakeChrc := s.conn.Object(bluezBus, handshakePath)
 	pubBytes := make([]byte, 32)
 	copy(pubBytes, kp.PublicKey[:])
-	if err := handshakeChrc.Call(gattChrcIface+".WriteValue", 0, pubBytes, map[string]dbus.Variant{}).Err; err != nil {
+	if err := handshakeChrc.CallWithContext(ctx, gattChrcIface+".WriteValue", 0, pubBytes, map[string]dbus.Variant{}).Err; err != nil {
 		fmt.Printf("[BLE] Write handshake error: %v\n", err)
 		return
 	}
@@ -376,15 +369,10 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		return
 	}
 
-	if ctx.Err() != nil {
-		fmt.Printf("[BLE] Connect timeout exceeded\n")
-		return
-	}
-
 	// Read encrypted payload
 	payloadChrc := s.conn.Object(bluezBus, payloadPath)
 	var raw []byte
-	if err := payloadChrc.Call(gattChrcIface+".ReadValue", 0, map[string]dbus.Variant{}).Store(&raw); err != nil {
+	if err := payloadChrc.CallWithContext(ctx, gattChrcIface+".ReadValue", 0, map[string]dbus.Variant{}).Store(&raw); err != nil {
 		fmt.Printf("[BLE] Read payload error: %v\n", err)
 		return
 	}

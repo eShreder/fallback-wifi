@@ -19,12 +19,6 @@ import (
 )
 
 const (
-	bluezBus      = "org.bluez"
-	dbusOM        = "org.freedesktop.DBus.ObjectManager"
-	dbusProp      = "org.freedesktop.DBus.Properties"
-	adapterIface  = "org.bluez.Adapter1"
-	deviceIface   = "org.bluez.Device1"
-	gattChrcIface = "org.bluez.GattCharacteristic1"
 
 	cooldownPerDevice    = 30 * time.Second
 	deviceSeenMaxAge     = 1 * time.Hour
@@ -52,7 +46,7 @@ func NewScanner(trustedKeys []keys.TrustedKey, wifiApplier wifi.WifiApplier) (*S
 		return nil, fmt.Errorf("connect system bus: %w", err)
 	}
 
-	adapterPath, err := bluez.FindAdapter(conn, adapterIface)
+	adapterPath, err := bluez.FindAdapter(conn, bluez.AdapterIface)
 	if err != nil {
 		conn.Close()
 		return nil, err
@@ -73,14 +67,14 @@ func NewScanner(trustedKeys []keys.TrustedKey, wifiApplier wifi.WifiApplier) (*S
 func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 	// Subscribe to D-Bus signals
 	if err := s.conn.AddMatchSignal(
-		dbus.WithMatchInterface(dbusOM),
+		dbus.WithMatchInterface(bluez.DbusOM),
 		dbus.WithMatchMember("InterfacesAdded"),
 	); err != nil {
 		return fmt.Errorf("add InterfacesAdded match: %w", err)
 	}
 
 	if err := s.conn.AddMatchSignal(
-		dbus.WithMatchInterface(dbusProp),
+		dbus.WithMatchInterface(bluez.DbusProp),
 		dbus.WithMatchMember("PropertiesChanged"),
 	); err != nil {
 		return fmt.Errorf("add PropertiesChanged match: %w", err)
@@ -159,18 +153,18 @@ func (s *Scanner) startScan() error {
 		return nil
 	}
 
-	adapter := s.conn.Object(bluezBus, s.adapterPath)
+	adapter := s.conn.Object(bluez.BluezBus, s.adapterPath)
 
 	// Set discovery filter for BLE only
 	filter := map[string]dbus.Variant{
 		"UUIDs":     dbus.MakeVariant([]string{config.ServiceUUID}),
 		"Transport": dbus.MakeVariant("le"),
 	}
-	if err := adapter.Call(adapterIface+".SetDiscoveryFilter", 0, filter).Err; err != nil {
+	if err := adapter.Call(bluez.AdapterIface+".SetDiscoveryFilter", 0, filter).Err; err != nil {
 		return fmt.Errorf("set discovery filter: %w", err)
 	}
 
-	if err := adapter.Call(adapterIface+".StartDiscovery", 0).Err; err != nil {
+	if err := adapter.Call(bluez.AdapterIface+".StartDiscovery", 0).Err; err != nil {
 		if strings.Contains(err.Error(), "InProgress") {
 			s.mu.Lock()
 			s.discovering = true
@@ -194,8 +188,8 @@ func (s *Scanner) stopDiscovery() error {
 	s.mu.Unlock()
 
 	if wasDiscovering {
-		adapter := s.conn.Object(bluezBus, s.adapterPath)
-		if err := adapter.Call(adapterIface+".StopDiscovery", 0).Err; err != nil {
+		adapter := s.conn.Object(bluez.BluezBus, s.adapterPath)
+		if err := adapter.Call(bluez.AdapterIface+".StopDiscovery", 0).Err; err != nil {
 			return fmt.Errorf("stop discovery: %w", err)
 		}
 	}
@@ -204,7 +198,7 @@ func (s *Scanner) stopDiscovery() error {
 
 func (s *Scanner) handleSignal(sig *dbus.Signal) {
 	switch sig.Name {
-	case dbusOM + ".InterfacesAdded":
+	case bluez.DbusOM + ".InterfacesAdded":
 		if len(sig.Body) < 2 {
 			return
 		}
@@ -216,16 +210,16 @@ func (s *Scanner) handleSignal(sig *dbus.Signal) {
 		if !ok {
 			return
 		}
-		if devProps, ok := ifaces[deviceIface]; ok {
+		if devProps, ok := ifaces[bluez.DeviceIface]; ok {
 			s.checkDevice(path, devProps)
 		}
 
-	case dbusProp + ".PropertiesChanged":
+	case bluez.DbusProp + ".PropertiesChanged":
 		if len(sig.Body) < 1 {
 			return
 		}
 		ifaceName, ok := sig.Body[0].(string)
-		if !ok || ifaceName != deviceIface {
+		if !ok || ifaceName != bluez.DeviceIface {
 			return
 		}
 		// Get full device properties
@@ -240,9 +234,9 @@ func (s *Scanner) handleSignal(sig *dbus.Signal) {
 }
 
 func (s *Scanner) getDeviceProperties(path dbus.ObjectPath) (map[string]dbus.Variant, error) {
-	obj := s.conn.Object(bluezBus, path)
+	obj := s.conn.Object(bluez.BluezBus, path)
 	var props map[string]dbus.Variant
-	err := obj.Call(dbusProp+".GetAll", 0, deviceIface).Store(&props)
+	err := obj.Call(bluez.DbusProp+".GetAll", 0, bluez.DeviceIface).Store(&props)
 	return props, err
 }
 
@@ -313,10 +307,10 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) error {
 		s.mu.Unlock()
 
 		// Remove device so we can rediscover it
-		adapter := s.conn.Object(bluezBus, s.adapterPath)
+		adapter := s.conn.Object(bluez.BluezBus, s.adapterPath)
 		rmCtx, rmCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer rmCancel()
-		if err := adapter.CallWithContext(rmCtx, adapterIface+".RemoveDevice", 0, devicePath).Err; err != nil {
+		if err := adapter.CallWithContext(rmCtx, bluez.AdapterIface+".RemoveDevice", 0, devicePath).Err; err != nil {
 			fmt.Printf("[BLE] RemoveDevice warning: %v\n", err)
 		}
 
@@ -334,18 +328,18 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) error {
 		fmt.Printf("[BLE] Pre-connect stop discovery error: %v\n", err)
 	}
 
-	device := s.conn.Object(bluezBus, devicePath)
+	device := s.conn.Object(bluez.BluezBus, devicePath)
 
 	// Connect via LE
 	fmt.Println("[BLE] Connecting...")
-	if err := device.CallWithContext(ctx, deviceIface+".Connect", 0).Err; err != nil {
+	if err := device.CallWithContext(ctx, bluez.DeviceIface+".Connect", 0).Err; err != nil {
 		return fmt.Errorf("connect to device: %w", err)
 	}
 	defer func() {
 		// Use a short timeout for disconnect — don't block cleanup indefinitely.
 		disconnCtx, disconnCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer disconnCancel()
-		if err := device.CallWithContext(disconnCtx, deviceIface+".Disconnect", 0).Err; err != nil {
+		if err := device.CallWithContext(disconnCtx, bluez.DeviceIface+".Disconnect", 0).Err; err != nil {
 			fmt.Printf("[BLE] Disconnect warning: %v\n", err)
 		}
 	}()
@@ -376,10 +370,10 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) error {
 	defer cleanup()
 
 	// Write public key to handshake characteristic
-	handshakeChrc := s.conn.Object(bluezBus, handshakePath)
+	handshakeChrc := s.conn.Object(bluez.BluezBus, handshakePath)
 	pubBytes := make([]byte, 32)
 	copy(pubBytes, kp.PublicKey[:])
-	if err := handshakeChrc.CallWithContext(ctx, gattChrcIface+".WriteValue", 0, pubBytes, map[string]dbus.Variant{}).Err; err != nil {
+	if err := handshakeChrc.CallWithContext(ctx, bluez.GattChrc+".WriteValue", 0, pubBytes, map[string]dbus.Variant{}).Err; err != nil {
 		return fmt.Errorf("write handshake: %w", err)
 	}
 	fmt.Println("[BLE] Handshake sent (32B X25519 public key)")
@@ -390,9 +384,9 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) error {
 	}
 
 	// Read encrypted payload
-	payloadChrc := s.conn.Object(bluezBus, payloadPath)
+	payloadChrc := s.conn.Object(bluez.BluezBus, payloadPath)
 	var raw []byte
-	if err := payloadChrc.CallWithContext(ctx, gattChrcIface+".ReadValue", 0, map[string]dbus.Variant{}).Store(&raw); err != nil {
+	if err := payloadChrc.CallWithContext(ctx, bluez.GattChrc+".ReadValue", 0, map[string]dbus.Variant{}).Store(&raw); err != nil {
 		return fmt.Errorf("read payload: %w", err)
 	}
 	if len(raw) > config.MaxPayloadSize {
@@ -431,9 +425,9 @@ func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.Obje
 	defer s.conn.RemoveSignal(ch)
 
 	// Check current state first
-	obj := s.conn.Object(bluezBus, devicePath)
+	obj := s.conn.Object(bluez.BluezBus, devicePath)
 	var resolved dbus.Variant
-	if err := obj.Call(dbusProp+".Get", 0, deviceIface, "ServicesResolved").Store(&resolved); err == nil {
+	if err := obj.Call(bluez.DbusProp+".Get", 0, bluez.DeviceIface, "ServicesResolved").Store(&resolved); err == nil {
 		if v, ok := resolved.Value().(bool); ok && v {
 			return nil
 		}
@@ -442,14 +436,14 @@ func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.Obje
 	for {
 		select {
 		case sig := <-ch:
-			if sig.Path != devicePath || sig.Name != dbusProp+".PropertiesChanged" {
+			if sig.Path != devicePath || sig.Name != bluez.DbusProp+".PropertiesChanged" {
 				continue
 			}
 			if len(sig.Body) < 2 {
 				continue
 			}
 			iface, _ := sig.Body[0].(string)
-			if iface != deviceIface {
+			if iface != bluez.DeviceIface {
 				continue
 			}
 			changed, _ := sig.Body[1].(map[string]dbus.Variant)
@@ -472,14 +466,14 @@ func (s *Scanner) subscribePayloadNotification(ctx context.Context, payloadPath 
 	ch := make(chan *dbus.Signal, 16)
 	s.conn.Signal(ch)
 
-	payloadChrc := s.conn.Object(bluezBus, payloadPath)
-	if err := payloadChrc.CallWithContext(ctx, gattChrcIface+".StartNotify", 0).Err; err != nil {
+	payloadChrc := s.conn.Object(bluez.BluezBus, payloadPath)
+	if err := payloadChrc.CallWithContext(ctx, bluez.GattChrc+".StartNotify", 0).Err; err != nil {
 		s.conn.RemoveSignal(ch)
 		return nil, nil, fmt.Errorf("start notify on payload: %w", err)
 	}
 
 	cleanup := func() {
-		payloadChrc.Call(gattChrcIface+".StopNotify", 0)
+		payloadChrc.Call(bluez.GattChrc+".StopNotify", 0)
 		s.conn.RemoveSignal(ch)
 	}
 	return ch, cleanup, nil
@@ -505,14 +499,14 @@ func (s *Scanner) waitForNotification(ctx context.Context, ch <-chan *dbus.Signa
 // PropertiesChanged event on the given path with a "Value" property update
 // on the GattCharacteristic1 interface.
 func isPayloadValueChange(sig *dbus.Signal, payloadPath dbus.ObjectPath) bool {
-	if sig.Path != payloadPath || sig.Name != dbusProp+".PropertiesChanged" {
+	if sig.Path != payloadPath || sig.Name != bluez.DbusProp+".PropertiesChanged" {
 		return false
 	}
 	if len(sig.Body) < 2 {
 		return false
 	}
 	iface, _ := sig.Body[0].(string)
-	if iface != gattChrcIface {
+	if iface != bluez.GattChrc {
 		return false
 	}
 	changed, _ := sig.Body[1].(map[string]dbus.Variant)
@@ -521,14 +515,14 @@ func isPayloadValueChange(sig *dbus.Signal, payloadPath dbus.ObjectPath) bool {
 }
 
 func (s *Scanner) findCharacteristics() (handshake, payload dbus.ObjectPath, err error) {
-	obj := s.conn.Object(bluezBus, "/")
+	obj := s.conn.Object(bluez.BluezBus, "/")
 	var managed map[dbus.ObjectPath]map[string]map[string]dbus.Variant
-	if err := obj.Call(dbusOM+".GetManagedObjects", 0).Store(&managed); err != nil {
+	if err := obj.Call(bluez.DbusOM+".GetManagedObjects", 0).Store(&managed); err != nil {
 		return "", "", fmt.Errorf("get managed objects: %w", err)
 	}
 
 	for path, ifaces := range managed {
-		chrcProps, ok := ifaces[gattChrcIface]
+		chrcProps, ok := ifaces[bluez.GattChrc]
 		if !ok {
 			continue
 		}

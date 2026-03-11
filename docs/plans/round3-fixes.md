@@ -84,11 +84,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 8: Deduplicate D-Bus constants (MEDIUM)
-- [ ] move `bluezBus`, `dbusOM`, `dbusProp`, `adapterIface`, `deviceIface` to `internal/bluez/constants.go` as exported constants
-- [ ] update `internal/ble/scanner.go` to use `bluez.BluezBus`, etc.
-- [ ] update `internal/push/peripheral_linux.go` to use `bluez.BluezBus`, etc.
-- [ ] remove local constant declarations from both files
-- [ ] run tests — must pass before next task
+- [x] move `bluezBus`, `dbusOM`, `dbusProp`, `adapterIface`, `deviceIface` to `internal/bluez/constants.go` as exported constants
+- [x] update `internal/ble/scanner.go` to use `bluez.BluezBus`, etc.
+- [x] update `internal/push/peripheral_linux.go` to use `bluez.BluezBus`, etc.
+- [x] remove local constant declarations from both files
+- [x] run tests — must pass before next task
 
 ### Task 9: Refactor TrustedKey to interface (MEDIUM)
 - [ ] in `internal/keys/`, define `TrustedKey` interface with `Verify(data, sig []byte) bool` and `Type() string`

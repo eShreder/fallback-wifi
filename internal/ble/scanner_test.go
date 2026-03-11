@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+
+	"github.com/fallback-wifi/wifi-scanner/internal/bluez"
 )
 
 func TestIsPayloadValueChange(t *testing.T) {
@@ -22,9 +24,9 @@ func TestIsPayloadValueChange(t *testing.T) {
 			name: "valid payload value change",
 			sig: &dbus.Signal{
 				Path: payloadPath,
-				Name: dbusProp + ".PropertiesChanged",
+				Name: bluez.DbusProp + ".PropertiesChanged",
 				Body: []interface{}{
-					gattChrcIface,
+					bluez.GattChrc,
 					map[string]dbus.Variant{
 						"Value": dbus.MakeVariant([]byte{0x01, 0x02}),
 					},
@@ -36,9 +38,9 @@ func TestIsPayloadValueChange(t *testing.T) {
 			name: "wrong path",
 			sig: &dbus.Signal{
 				Path: "/org/bluez/hci0/dev_CC_DD/service0010/char0011",
-				Name: dbusProp + ".PropertiesChanged",
+				Name: bluez.DbusProp + ".PropertiesChanged",
 				Body: []interface{}{
-					gattChrcIface,
+					bluez.GattChrc,
 					map[string]dbus.Variant{
 						"Value": dbus.MakeVariant([]byte{0x01}),
 					},
@@ -52,7 +54,7 @@ func TestIsPayloadValueChange(t *testing.T) {
 				Path: payloadPath,
 				Name: "org.freedesktop.DBus.ObjectManager.InterfacesAdded",
 				Body: []interface{}{
-					gattChrcIface,
+					bluez.GattChrc,
 					map[string]dbus.Variant{
 						"Value": dbus.MakeVariant([]byte{0x01}),
 					},
@@ -64,9 +66,9 @@ func TestIsPayloadValueChange(t *testing.T) {
 			name: "wrong interface",
 			sig: &dbus.Signal{
 				Path: payloadPath,
-				Name: dbusProp + ".PropertiesChanged",
+				Name: bluez.DbusProp + ".PropertiesChanged",
 				Body: []interface{}{
-					deviceIface,
+					bluez.DeviceIface,
 					map[string]dbus.Variant{
 						"Value": dbus.MakeVariant([]byte{0x01}),
 					},
@@ -78,9 +80,9 @@ func TestIsPayloadValueChange(t *testing.T) {
 			name: "no Value property in changed",
 			sig: &dbus.Signal{
 				Path: payloadPath,
-				Name: dbusProp + ".PropertiesChanged",
+				Name: bluez.DbusProp + ".PropertiesChanged",
 				Body: []interface{}{
-					gattChrcIface,
+					bluez.GattChrc,
 					map[string]dbus.Variant{
 						"Notifying": dbus.MakeVariant(true),
 					},
@@ -92,7 +94,7 @@ func TestIsPayloadValueChange(t *testing.T) {
 			name: "empty body",
 			sig: &dbus.Signal{
 				Path: payloadPath,
-				Name: dbusProp + ".PropertiesChanged",
+				Name: bluez.DbusProp + ".PropertiesChanged",
 				Body: []interface{}{},
 			},
 			want: false,
@@ -101,8 +103,8 @@ func TestIsPayloadValueChange(t *testing.T) {
 			name: "body too short",
 			sig: &dbus.Signal{
 				Path: payloadPath,
-				Name: dbusProp + ".PropertiesChanged",
-				Body: []interface{}{gattChrcIface},
+				Name: bluez.DbusProp + ".PropertiesChanged",
+				Body: []interface{}{bluez.GattChrc},
 			},
 			want: false,
 		},

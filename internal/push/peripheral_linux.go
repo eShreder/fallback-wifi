@@ -17,14 +17,11 @@ import (
 )
 
 const (
-	bluezBus    = "org.bluez"
-	dbusOM      = "org.freedesktop.DBus.ObjectManager"
-	dbusProp    = "org.freedesktop.DBus.Properties"
-	gattMgrFace = "org.bluez.GattManager1"
-	leAdvMgr    = "org.bluez.LEAdvertisingManager1"
-	gattSvc     = "org.bluez.GattService1"
-	gattChrc    = "org.bluez.GattCharacteristic1"
-	leAdv       = "org.bluez.LEAdvertisement1"
+	gattMgrFace = bluez.GattMgr
+	leAdvMgr    = bluez.LEAdvMgr
+	gattSvc     = bluez.GattSvc
+	gattChrc    = bluez.GattChrc
+	leAdv       = bluez.LEAdv
 
 	basePath      = "/org/wifi_push"
 	svcPath       = "/org/wifi_push/svc0"
@@ -158,7 +155,7 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 	// Emit PropertiesChanged so BlueZ sends a BLE notification to the central
 	if c.conn != nil {
 		if err := c.conn.Emit(dbus.ObjectPath(payloadPath),
-			dbusProp+".PropertiesChanged",
+			bluez.DbusProp+".PropertiesChanged",
 			gattChrc,
 			map[string]dbus.Variant{"Value": dbus.MakeVariant(payload)},
 			[]string{}); err != nil {
@@ -285,17 +282,17 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 		path dbus.ObjectPath
 		iface string
 	}{
-		{app, basePath, dbusOM},
+		{app, basePath, bluez.DbusOM},
 		{introspect.Introspectable(introspectXML), basePath, "org.freedesktop.DBus.Introspectable"},
-		{svc, svcPath, dbusProp},
+		{svc, svcPath, bluez.DbusProp},
 		{hsChrc, handshakePath, gattChrc},
-		{hsChrc, handshakePath, dbusProp},
+		{hsChrc, handshakePath, bluez.DbusProp},
 		{introspect.Introspectable(chrcIntrospectXML), handshakePath, "org.freedesktop.DBus.Introspectable"},
 		{plChrc, payloadPath, gattChrc},
-		{plChrc, payloadPath, dbusProp},
+		{plChrc, payloadPath, bluez.DbusProp},
 		{introspect.Introspectable(chrcIntrospectXML), payloadPath, "org.freedesktop.DBus.Introspectable"},
 		{ad, adPath, leAdv},
-		{ad, adPath, dbusProp},
+		{ad, adPath, bluez.DbusProp},
 	} {
 		if err := conn.Export(exp.obj, exp.path, exp.iface); err != nil {
 			return fmt.Errorf("export %s on %s: %w", exp.iface, exp.path, err)
@@ -303,7 +300,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	}
 
 	// Register GATT application
-	gattMgr := conn.Object(bluezBus, adapterPath)
+	gattMgr := conn.Object(bluez.BluezBus, adapterPath)
 	call := gattMgr.Call(gattMgrFace+".RegisterApplication", 0,
 		dbus.ObjectPath(basePath), map[string]dbus.Variant{})
 	if call.Err != nil {
@@ -312,7 +309,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	fmt.Println("[BLE] GATT registered")
 
 	// Register advertisement
-	advMgr := conn.Object(bluezBus, adapterPath)
+	advMgr := conn.Object(bluez.BluezBus, adapterPath)
 	call = advMgr.Call(leAdvMgr+".RegisterAdvertisement", 0,
 		dbus.ObjectPath(adPath), map[string]dbus.Variant{})
 	if call.Err != nil {

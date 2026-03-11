@@ -157,11 +157,13 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 
 	// Emit PropertiesChanged so BlueZ sends a BLE notification to the central
 	if c.conn != nil {
-		c.conn.Emit(dbus.ObjectPath(payloadPath),
+		if err := c.conn.Emit(dbus.ObjectPath(payloadPath),
 			dbusProp+".PropertiesChanged",
 			gattChrc,
 			map[string]dbus.Variant{"Value": dbus.MakeVariant(payload)},
-			[]string{})
+			[]string{}); err != nil {
+			fmt.Printf("[BLE] PropertiesChanged emit error: %v\n", err)
+		}
 	}
 	return nil
 }
@@ -278,27 +280,27 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	app := &application{svc: svc, hsChrc: hsChrc, plChrc: plChrc, ad: ad}
 
 	// Export objects on D-Bus
-
-	// Application (ObjectManager)
-	conn.Export(app, basePath, dbusOM)
-	conn.Export(introspect.Introspectable(introspectXML), basePath, "org.freedesktop.DBus.Introspectable")
-
-	// Service
-	conn.Export(svc, svcPath, dbusProp)
-
-	// Handshake characteristic
-	conn.Export(hsChrc, handshakePath, gattChrc)
-	conn.Export(hsChrc, handshakePath, dbusProp)
-	conn.Export(introspect.Introspectable(chrcIntrospectXML), handshakePath, "org.freedesktop.DBus.Introspectable")
-
-	// Payload characteristic
-	conn.Export(plChrc, payloadPath, gattChrc)
-	conn.Export(plChrc, payloadPath, dbusProp)
-	conn.Export(introspect.Introspectable(chrcIntrospectXML), payloadPath, "org.freedesktop.DBus.Introspectable")
-
-	// Advertisement
-	conn.Export(ad, adPath, leAdv)
-	conn.Export(ad, adPath, dbusProp)
+	for _, exp := range []struct {
+		obj  interface{}
+		path dbus.ObjectPath
+		iface string
+	}{
+		{app, basePath, dbusOM},
+		{introspect.Introspectable(introspectXML), basePath, "org.freedesktop.DBus.Introspectable"},
+		{svc, svcPath, dbusProp},
+		{hsChrc, handshakePath, gattChrc},
+		{hsChrc, handshakePath, dbusProp},
+		{introspect.Introspectable(chrcIntrospectXML), handshakePath, "org.freedesktop.DBus.Introspectable"},
+		{plChrc, payloadPath, gattChrc},
+		{plChrc, payloadPath, dbusProp},
+		{introspect.Introspectable(chrcIntrospectXML), payloadPath, "org.freedesktop.DBus.Introspectable"},
+		{ad, adPath, leAdv},
+		{ad, adPath, dbusProp},
+	} {
+		if err := conn.Export(exp.obj, exp.path, exp.iface); err != nil {
+			return fmt.Errorf("export %s on %s: %w", exp.iface, exp.path, err)
+		}
+	}
 
 	// Register GATT application
 	gattMgr := conn.Object(bluezBus, adapterPath)

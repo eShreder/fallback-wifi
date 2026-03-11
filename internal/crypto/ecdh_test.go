@@ -75,12 +75,18 @@ func TestDeriveAESKey_DifferentPeersGiveDifferentKeys(t *testing.T) {
 	}
 }
 
-func TestEncryptDecryptAESGCM(t *testing.T) {
-	key := make([]byte, 32)
-	rand.Read(key)
+func mustRandBytes(t *testing.T, n int) []byte {
+	t.Helper()
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatalf("rand.Read failed: %v", err)
+	}
+	return b
+}
 
-	nonce := make([]byte, 12)
-	rand.Read(nonce)
+func TestEncryptDecryptAESGCM(t *testing.T) {
+	key := mustRandBytes(t, 32)
+	nonce := mustRandBytes(t, 12)
 
 	plaintext := []byte("hello wifi credentials")
 
@@ -104,13 +110,9 @@ func TestEncryptDecryptAESGCM(t *testing.T) {
 }
 
 func TestDecryptAESGCM_WrongKey(t *testing.T) {
-	key1 := make([]byte, 32)
-	rand.Read(key1)
-	key2 := make([]byte, 32)
-	rand.Read(key2)
-
-	nonce := make([]byte, 12)
-	rand.Read(nonce)
+	key1 := mustRandBytes(t, 32)
+	key2 := mustRandBytes(t, 32)
+	nonce := mustRandBytes(t, 12)
 
 	ciphertext, _ := EncryptAESGCM(key1, nonce, []byte("secret"))
 
@@ -121,13 +123,9 @@ func TestDecryptAESGCM_WrongKey(t *testing.T) {
 }
 
 func TestDecryptAESGCM_WrongNonce(t *testing.T) {
-	key := make([]byte, 32)
-	rand.Read(key)
-
-	nonce1 := make([]byte, 12)
-	rand.Read(nonce1)
-	nonce2 := make([]byte, 12)
-	rand.Read(nonce2)
+	key := mustRandBytes(t, 32)
+	nonce1 := mustRandBytes(t, 12)
+	nonce2 := mustRandBytes(t, 12)
 
 	ciphertext, _ := EncryptAESGCM(key, nonce1, []byte("secret"))
 
@@ -138,13 +136,9 @@ func TestDecryptAESGCM_WrongNonce(t *testing.T) {
 }
 
 func TestEncryptAESGCM_DifferentNonceDifferentCiphertext(t *testing.T) {
-	key := make([]byte, 32)
-	rand.Read(key)
-
-	nonce1 := make([]byte, 12)
-	rand.Read(nonce1)
-	nonce2 := make([]byte, 12)
-	rand.Read(nonce2)
+	key := mustRandBytes(t, 32)
+	nonce1 := mustRandBytes(t, 12)
+	nonce2 := mustRandBytes(t, 12)
 
 	plaintext := []byte("same input")
 
@@ -157,10 +151,8 @@ func TestEncryptAESGCM_DifferentNonceDifferentCiphertext(t *testing.T) {
 }
 
 func TestEncryptAESGCM_TamperedCiphertext(t *testing.T) {
-	key := make([]byte, 32)
-	rand.Read(key)
-	nonce := make([]byte, 12)
-	rand.Read(nonce)
+	key := mustRandBytes(t, 32)
+	nonce := mustRandBytes(t, 12)
 
 	ciphertext, _ := EncryptAESGCM(key, nonce, []byte("hello"))
 	// Flip a bit

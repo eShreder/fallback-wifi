@@ -132,7 +132,7 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 	}
 	if result.err != nil {
 		fmt.Printf("[BLE] Handshake error from %s: %v\n", device, result.err)
-		if result.payload == nil && len(value) != 32 {
+		if len(value) != 32 {
 			return dbus.NewError("org.bluez.Error.InvalidValueLength", nil)
 		}
 		return dbus.NewError("org.bluez.Error.Failed", []interface{}{"internal error"})

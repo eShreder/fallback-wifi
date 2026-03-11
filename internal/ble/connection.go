@@ -80,6 +80,11 @@ func (s *Scanner) connectAndRead(parentCtx context.Context, devicePath dbus.Obje
 	if err != nil {
 		return fmt.Errorf("generate ECDH keypair: %w", err)
 	}
+	defer func() {
+		for i := range kp.PrivateKey {
+			kp.PrivateKey[i] = 0
+		}
+	}()
 
 	// Subscribe to payload notifications BEFORE writing the handshake
 	// to avoid a race where the peripheral responds before we're listening.

@@ -8,6 +8,7 @@ import (
 const (
 	maxHandshakeFailures = 5
 	rateLimitWindow      = 60 * time.Second
+	maxTrackedDevices    = 1000
 )
 
 // handshakeRateLimit tracks per-device handshake failures and blocks
@@ -35,12 +36,37 @@ func (r *handshakeRateLimit) isBlocked(device string) bool {
 }
 
 // recordFailure records a failed handshake attempt for the device.
+// If the map exceeds maxTrackedDevices, a full sweep removes expired entries.
 func (r *handshakeRateLimit) recordFailure(device string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if len(r.failures) > maxTrackedDevices {
+		r.sweepAllLocked()
+	}
 	r.cleanupLocked(device)
 	r.failures[device] = append(r.failures[device], r.now())
+}
+
+// sweepAllLocked iterates all devices and removes expired entries to bound
+// memory growth under adversarial conditions (many unique device addresses).
+// Must be called with r.mu held.
+func (r *handshakeRateLimit) sweepAllLocked() {
+	cutoff := r.now().Add(-rateLimitWindow)
+	for device, times := range r.failures {
+		n := 0
+		for _, t := range times {
+			if t.After(cutoff) {
+				times[n] = t
+				n++
+			}
+		}
+		if n == 0 {
+			delete(r.failures, device)
+		} else {
+			r.failures[device] = times[:n]
+		}
+	}
 }
 
 // cleanupLocked removes entries older than rateLimitWindow for the given device.

@@ -351,6 +351,15 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		return
 	}
 
+	// Subscribe to payload notifications BEFORE writing the handshake
+	// to avoid a race where the peripheral responds before we're listening.
+	notifyCh, cleanup, err := s.subscribePayloadNotification(payloadPath)
+	if err != nil {
+		fmt.Printf("[BLE] %v\n", err)
+		return
+	}
+	defer cleanup()
+
 	// Write public key to handshake characteristic
 	handshakeChrc := s.conn.Object(bluezBus, handshakePath)
 	pubBytes := make([]byte, 32)
@@ -361,8 +370,8 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	}
 	fmt.Println("[BLE] Handshake sent (32B X25519 public key)")
 
-	// Wait for Mac to compute and write payload via BLE notification
-	if err := s.waitPayloadNotification(ctx, payloadPath); err != nil {
+	// Wait for the payload notification
+	if err := s.waitForNotification(ctx, notifyCh, payloadPath); err != nil {
 		fmt.Printf("[BLE] %v\n", err)
 		return
 	}
@@ -450,18 +459,30 @@ func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.Obje
 // waitPayloadNotification subscribes to BLE notifications on the payload
 // characteristic and waits for the Value property to change, indicating the
 // peripheral has written the encrypted payload.
-func (s *Scanner) waitPayloadNotification(ctx context.Context, payloadPath dbus.ObjectPath) error {
+// subscribePayloadNotification registers a D-Bus signal listener and starts
+// notifications on the payload characteristic. It returns a channel that
+// receives signals, and a cleanup function. This must be called BEFORE writing
+// the handshake to avoid missing a fast peripheral response.
+func (s *Scanner) subscribePayloadNotification(payloadPath dbus.ObjectPath) (<-chan *dbus.Signal, func(), error) {
 	ch := make(chan *dbus.Signal, 16)
 	s.conn.Signal(ch)
-	defer s.conn.RemoveSignal(ch)
 
-	// Start notifications on the payload characteristic
 	payloadChrc := s.conn.Object(bluezBus, payloadPath)
 	if err := payloadChrc.Call(gattChrcIface+".StartNotify", 0).Err; err != nil {
-		return fmt.Errorf("start notify on payload: %w", err)
+		s.conn.RemoveSignal(ch)
+		return nil, nil, fmt.Errorf("start notify on payload: %w", err)
 	}
-	defer payloadChrc.Call(gattChrcIface+".StopNotify", 0)
 
+	cleanup := func() {
+		payloadChrc.Call(gattChrcIface+".StopNotify", 0)
+		s.conn.RemoveSignal(ch)
+	}
+	return ch, cleanup, nil
+}
+
+// waitForNotification blocks until a PropertiesChanged signal for the payload
+// characteristic is received or the context is cancelled.
+func (s *Scanner) waitForNotification(ctx context.Context, ch <-chan *dbus.Signal, payloadPath dbus.ObjectPath) error {
 	for {
 		select {
 		case sig := <-ch:

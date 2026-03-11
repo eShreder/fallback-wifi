@@ -86,8 +86,8 @@
 - [x] run tests — must pass before next task
 
 ### Task 9: Add error logging in PropertiesChanged handler (MEDIUM #10)
-- [ ] in `internal/ble/scanner.go:230-235`, add `fmt.Printf("[SCAN] getDeviceProperties error for %s: %v\n", path, err)` before `return`
-- [ ] run tests — must pass before next task
+- [x] in `internal/ble/scanner.go:230-235`, add `fmt.Printf("[SCAN] getDeviceProperties error for %s: %v\n", path, err)` before `return`
+- [x] run tests — must pass before next task
 
 ### Task 10: Handle unused TS field in WifiConfig (MEDIUM #11)
 - [ ] remove `TS` field from `WifiConfig` struct in `internal/protocol/protocol.go:17` if not needed

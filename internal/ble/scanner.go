@@ -231,6 +231,7 @@ func (s *Scanner) handleSignal(sig *dbus.Signal) {
 		path := sig.Path
 		props, err := s.getDeviceProperties(path)
 		if err != nil {
+			fmt.Printf("[SCAN] getDeviceProperties error for %s: %v\n", path, err)
 			return
 		}
 		s.checkDevice(path, props)

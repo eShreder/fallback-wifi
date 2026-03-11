@@ -11,6 +11,7 @@ sequenceDiagram
     participant Pi as Pi 1..N<br>(wifi-scanner)
     participant WiFi as WiFi Router
 
+    Note over Pi: Service starts on boot<br>WiFi connected → sleeping
     Note over Pi: WiFi drops → BLE scan starts
     Note over Mac: wifi-push --ssid X<br>starts BLE peripheral
     Pi->>Mac: X25519 ephemeral public key
@@ -18,17 +19,17 @@ sequenceDiagram
     Mac->>Pi: Encrypted + signed payload
     Note over Pi: Verify signature<br>Decrypt credentials
     Pi->>WiFi: nmcli connect (SSID + PSK)
-    Note over Pi: WiFi restored → BLE off
+    Note over Pi: WiFi restored → back to sleep
 ```
 
 Typical recovery time: **~18 seconds** from WiFi loss to reconnection.
 
 ## Components
 
-| Component | Runs on | Description |
-|-----------|---------|-------------|
-| `wifi-push` (Go) | Mac / Linux | BLE peripheral, broadcasts signed WiFi credentials |
-| `wifi-scanner` (Go) | Pi | BLE scanner — single static binary, no dependencies |
+| Component           | Runs on     | Description                                         |
+| ------------------- | ----------- | --------------------------------------------------- |
+| `wifi-push` (Go)    | Mac / Linux | BLE peripheral, broadcasts signed WiFi credentials  |
+| `wifi-scanner` (Go) | Pi          | BLE scanner — single static binary, no dependencies |
 
 Both components are Go binaries (~4-5 MB). No Python, no pip, no external dependencies.
 Mac side uses CoreBluetooth via CGo, Linux uses BlueZ D-Bus (pure Go).
@@ -124,7 +125,7 @@ Group=USER
 SupplementaryGroups=bluetooth netdev
 Environment=WIFI_PUSH_AUTHORIZED_KEYS=/home/USER/.ssh/authorized_keys
 RuntimeDirectory=wifi-push
-Restart=on-failure
+Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
@@ -136,33 +137,7 @@ EOF
 
 Replace `USER` with your username on the Pi.
 
-### 6. NetworkManager dispatcher (optional)
-
-The dispatcher instantly triggers the scanner on WiFi loss (faster than the 10-second poll):
-
-```bash
-sudo tee /etc/NetworkManager/dispatcher.d/99-wifi-push << 'EOF'
-#!/bin/bash
-IFACE="$1"
-ACTION="$2"
-
-case "$IFACE" in wlan0|wl*) ;; *) exit 0;; esac
-
-case "$ACTION" in
-    down|connectivity-change)
-        if ! nmcli -t -f DEVICE,STATE dev | grep -q "wlan0:connected"; then
-            systemctl start ble-wifi-setup.service 2>/dev/null
-        fi
-        ;;
-    up)
-        systemctl stop ble-wifi-setup.service 2>/dev/null
-        ;;
-esac
-EOF
-sudo chmod 755 /etc/NetworkManager/dispatcher.d/99-wifi-push
-```
-
-### 7. Enable and start
+### 6. Enable and start
 
 ```bash
 sudo systemctl daemon-reload
@@ -190,9 +165,9 @@ Broadcasts a BLE beacon for 120 seconds (default). All Pi devices in range will 
 
 The scanner operates in two modes:
 
-| WiFi state | Scanner behavior |
-|------------|-----------------|
-| Connected | Sleeping — BLE radio off, CPU ~0% |
+| WiFi state   | Scanner behavior                       |
+| ------------ | -------------------------------------- |
+| Connected    | Sleeping — BLE radio off, CPU ~0%      |
 | Disconnected | Actively scanning BLE every 10 seconds |
 
 WiFi check occurs every `--scan-interval` seconds (default 10). If booted without WiFi — scanner starts BLE scan immediately.
@@ -235,6 +210,7 @@ Environment variable `WIFI_PUSH_AUTHORIZED_KEYS` is also supported.
 Handshake (Pi → Mac): `[32B X25519 ephemeral public key]`
 
 Encrypted payload (Mac → Pi, max 16 KiB):
+
 ```
 [32B mac_eph_pub][12B nonce][2B ct_len][AES-GCM ciphertext+tag][2B sig_len][signature]
 ```
@@ -274,7 +250,6 @@ internal/
   push/ratelimit.go               — per-device BLE handshake rate limiting
   wifi/wifi.go                    — WifiApplier interface
   wifi/nmcli.go                   — NmcliApplier: WiFi setup via nmcli
-__py-version/                     — old Python version (deprecated)
 ```
 
 ## Management
@@ -295,15 +270,15 @@ sudo systemctl stop ble-wifi-setup
 
 ## Troubleshooting
 
-| Problem | Solution |
-|---------|----------|
-| `No valid public keys found` | Check the path to authorized_keys and that `ssh-copy-id` was run |
-| `No Bluetooth adapter found` | `sudo systemctl restart bluetooth` + `sudo rfkill unblock bluetooth` |
-| `br-connection-profile-unavailable` | Set `ControllerMode = le` in `/etc/bluetooth/main.conf` |
-| `Insufficient privileges` | Add the polkit rule (step 4) and make sure the user is in the `netdev` group |
-| WiFi not connecting | `nmcli device wifi list` — check if Pi can see the network |
-| `timeout waiting for services` | Restart `bluetooth` and `ble-wifi-setup` |
-| Scanner doesn't start after reboot | Verify: `systemctl is-enabled ble-wifi-setup` = `enabled` |
+| Problem                             | Solution                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| `No valid public keys found`        | Check the path to authorized_keys and that `ssh-copy-id` was run             |
+| `No Bluetooth adapter found`        | `sudo systemctl restart bluetooth` + `sudo rfkill unblock bluetooth`         |
+| `br-connection-profile-unavailable` | Set `ControllerMode = le` in `/etc/bluetooth/main.conf`                      |
+| `Insufficient privileges`           | Add the polkit rule (step 4) and make sure the user is in the `netdev` group |
+| WiFi not connecting                 | `nmcli device wifi list` — check if Pi can see the network                   |
+| `timeout waiting for services`      | Restart `bluetooth` and `ble-wifi-setup`                                     |
+| Scanner doesn't start after reboot  | Verify: `systemctl is-enabled ble-wifi-setup` = `enabled`                    |
 
 ## Limitations
 

@@ -33,7 +33,7 @@ func TestEncryptDecryptRoundTrip_Ed25519(t *testing.T) {
 	}
 
 	// Pi side: decrypt and verify
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
 	cfg, err := DecryptAndVerify(payload, piKP.PrivateKey, trusted)
 	if err != nil {
 		t.Fatalf("DecryptAndVerify: %v", err)
@@ -55,7 +55,7 @@ func TestDecryptAndVerify_WrongKey(t *testing.T) {
 	payload, _ := EncryptPayload("Test", "12345678", priv1, piKP.PublicKey[:])
 
 	// Verify with wrong key
-	trusted := []keys.TrustedKey{{Ed25519Key: pub2}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub2}}
 	_, err := DecryptAndVerify(payload, piKP.PrivateKey, trusted)
 	if err == nil {
 		t.Error("DecryptAndVerify with wrong key should fail")
@@ -74,7 +74,7 @@ func TestDecryptAndVerify_WrongPiKey(t *testing.T) {
 	payload, _ := EncryptPayload("Test", "12345678", priv, piKP.PublicKey[:])
 
 	// Decrypt with wrong Pi key
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
 	_, err := DecryptAndVerify(payload, wrongKP.PrivateKey, trusted)
 	if err == nil {
 		t.Error("DecryptAndVerify with wrong Pi private key should fail")
@@ -100,7 +100,7 @@ func TestDecryptAndVerify_TamperedPayload(t *testing.T) {
 	// Tamper with ciphertext
 	payload[50] ^= 0xFF
 
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
 	_, err := DecryptAndVerify(payload, piKP.PrivateKey, trusted)
 	if err == nil {
 		t.Error("DecryptAndVerify with tampered payload should fail")
@@ -151,7 +151,7 @@ func TestDecryptAndVerify_SignatureTooLarge(t *testing.T) {
 	// Extend payload to fit
 	payload = append(payload, make([]byte, config.MaxSignatureSize+1)...)
 
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
 	_, err := DecryptAndVerify(payload, piKP.PrivateKey, trusted)
 	if err == nil {
 		t.Error("DecryptAndVerify with oversized signature should fail")

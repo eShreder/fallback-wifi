@@ -91,15 +91,15 @@
 - [x] run tests — must pass before next task
 
 ### Task 9: Refactor TrustedKey to interface (MEDIUM)
-- [ ] in `internal/keys/`, define `TrustedKey` interface with `Verify(data, sig []byte) bool` and `Type() string`
-- [ ] create `RSATrustedKey` and `Ed25519TrustedKey` structs implementing the interface
-- [ ] update `crypto/verify.go` to use interface instead of type switching
-- [ ] update `crypto/sign.go` if needed
-- [ ] update `LoadAuthorizedKeys` to return `[]TrustedKey` (interface slice)
-- [ ] update all callers (protocol, ble/scanner)
-- [ ] ensure all existing crypto/sign tests still pass
-- [ ] write test for adding a new key type (compile-check that interface works)
-- [ ] run tests — must pass before next task
+- [x] in `internal/keys/`, define `TrustedKey` interface with `Verify(data, sig []byte) bool` and `Type() string`
+- [x] create `RSATrustedKey` and `Ed25519TrustedKey` structs implementing the interface
+- [x] update `crypto/verify.go` to use interface instead of type switching
+- [x] update `crypto/sign.go` if needed
+- [x] update `LoadAuthorizedKeys` to return `[]TrustedKey` (interface slice)
+- [x] update all callers (protocol, ble/scanner)
+- [x] ensure all existing crypto/sign tests still pass
+- [x] write test for adding a new key type (compile-check that interface works)
+- [x] run tests — must pass before next task
 
 ### Task 10: Decompose ble/scanner.go (MEDIUM)
 - [ ] extract `connectAndRead` logic into `internal/ble/connection.go`

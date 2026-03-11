@@ -11,18 +11,6 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// TrustedKey holds a parsed public key with its type info.
-type TrustedKey struct {
-	RSAKey     *rsa.PublicKey
-	Ed25519Key ed25519.PublicKey
-}
-
-// IsRSA returns true if this is an RSA key.
-func (k *TrustedKey) IsRSA() bool { return k.RSAKey != nil }
-
-// IsEd25519 returns true if this is an Ed25519 key.
-func (k *TrustedKey) IsEd25519() bool { return k.Ed25519Key != nil }
-
 // LoadAuthorizedKeys parses SSH authorized_keys file and returns trusted public keys.
 // Supports RSA and Ed25519 keys.
 func LoadAuthorizedKeys(path string) ([]TrustedKey, error) {
@@ -59,9 +47,9 @@ func LoadAuthorizedKeys(path string) ([]TrustedKey, error) {
 
 		switch k := cryptoKey.(type) {
 		case *rsa.PublicKey:
-			keys = append(keys, TrustedKey{RSAKey: k})
+			keys = append(keys, &RSATrustedKey{Key: k})
 		case ed25519.PublicKey:
-			keys = append(keys, TrustedKey{Ed25519Key: k})
+			keys = append(keys, &Ed25519TrustedKey{Key: k})
 		default:
 			skippedUnsup++
 		}

@@ -25,7 +25,7 @@ func TestSignVerify_RSA(t *testing.T) {
 		t.Fatal("signature is empty")
 	}
 
-	trusted := []keys.TrustedKey{{RSAKey: &priv.PublicKey}}
+	trusted := []keys.TrustedKey{&keys.RSATrustedKey{Key: &priv.PublicKey}}
 	if err := VerifySignature(data, sig, trusted); err != nil {
 		t.Errorf("VerifySignature(RSA) error: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestSignVerify_Ed25519(t *testing.T) {
 		t.Fatalf("signature length = %d, want %d", len(sig), ed25519.SignatureSize)
 	}
 
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
 	if err := VerifySignature(data, sig, trusted); err != nil {
 		t.Errorf("VerifySignature(Ed25519) error: %v", err)
 	}
@@ -60,7 +60,7 @@ func TestVerifySignature_WrongKey(t *testing.T) {
 	data := []byte("signed by key1")
 	sig, _ := Sign(priv1, data)
 
-	trusted := []keys.TrustedKey{{Ed25519Key: pub2}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub2}}
 	err := VerifySignature(data, sig, trusted)
 	if err == nil {
 		t.Error("VerifySignature with wrong key should fail")
@@ -72,7 +72,7 @@ func TestVerifySignature_TamperedData(t *testing.T) {
 
 	sig, _ := Sign(priv, []byte("original data"))
 
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
+	trusted := []keys.TrustedKey{&keys.Ed25519TrustedKey{Key: pub}}
 	err := VerifySignature([]byte("tampered data"), sig, trusted)
 	if err == nil {
 		t.Error("VerifySignature with tampered data should fail")
@@ -98,8 +98,8 @@ func TestVerifySignature_MultipleTrustedKeys(t *testing.T) {
 
 	// key2 is second in the list — should still verify
 	trusted := []keys.TrustedKey{
-		{Ed25519Key: pub1},
-		{Ed25519Key: pub2},
+		&keys.Ed25519TrustedKey{Key: pub1},
+		&keys.Ed25519TrustedKey{Key: pub2},
 	}
 	if err := VerifySignature(data, sig, trusted); err != nil {
 		t.Errorf("VerifySignature with matching key in list: %v", err)

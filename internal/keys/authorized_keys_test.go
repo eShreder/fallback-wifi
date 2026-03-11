@@ -57,11 +57,8 @@ func TestLoadAuthorizedKeys_Ed25519(t *testing.T) {
 	if len(keys) != 1 {
 		t.Fatalf("expected 1 key, got %d", len(keys))
 	}
-	if !keys[0].IsEd25519() {
-		t.Error("expected Ed25519 key")
-	}
-	if keys[0].IsRSA() {
-		t.Error("should not be RSA")
+	if keys[0].Type() != "ed25519" {
+		t.Errorf("expected ed25519 key, got %s", keys[0].Type())
 	}
 }
 
@@ -76,11 +73,8 @@ func TestLoadAuthorizedKeys_RSA(t *testing.T) {
 	if len(keys) != 1 {
 		t.Fatalf("expected 1 key, got %d", len(keys))
 	}
-	if !keys[0].IsRSA() {
-		t.Error("expected RSA key")
-	}
-	if keys[0].IsEd25519() {
-		t.Error("should not be Ed25519")
+	if keys[0].Type() != "rsa" {
+		t.Errorf("expected rsa key, got %s", keys[0].Type())
 	}
 }
 

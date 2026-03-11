@@ -1,0 +1,144 @@
+package wifi
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	"github.com/fallback-wifi/wifi-scanner/internal/config"
+)
+
+const (
+	runDir          = "/run/wifi-push"
+	lastAppliedFile = "last-applied"
+	reapplyInterval = 60 // seconds
+)
+
+type lastApplied struct {
+	SSID string  `json:"ssid"`
+	Time float64 `json:"time"`
+}
+
+// WasRecentlyApplied checks if the same SSID was applied within the last 60 seconds.
+func WasRecentlyApplied(ssid string) bool {
+	path := filepath.Join(runDir, lastAppliedFile)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+
+	var la lastApplied
+	if err := json.Unmarshal(data, &la); err != nil {
+		return false
+	}
+
+	if la.SSID == ssid {
+		elapsed := float64(time.Now().Unix()) - la.Time
+		if elapsed < reapplyInterval {
+			return true
+		}
+	}
+	return false
+}
+
+func markApplied(ssid string) {
+	if err := os.MkdirAll(runDir, 0700); err != nil {
+		fmt.Printf("[WIFI] Warning: cannot create %s: %v\n", runDir, err)
+		return
+	}
+
+	data, err := json.Marshal(lastApplied{
+		SSID: ssid,
+		Time: float64(time.Now().Unix()),
+	})
+	if err != nil {
+		fmt.Printf("[WIFI] Warning: cannot marshal last-applied: %v\n", err)
+		return
+	}
+
+	path := filepath.Join(runDir, lastAppliedFile)
+	// Write atomically via temp file to prevent partial reads
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0600); err != nil {
+		fmt.Printf("[WIFI] Warning: cannot write last-applied: %v\n", err)
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		fmt.Printf("[WIFI] Warning: atomic rename failed: %v\n", err)
+	}
+}
+
+func maskSSID(ssid string) string {
+	if len(ssid) > 3 {
+		return ssid[:3] + "***"
+	}
+	return "***"
+}
+
+// ApplyWifi connects to a WiFi network using nmcli.
+// Validates SSID/PSK before applying.
+// Uses 'connection add' with autoconnect to properly set security and
+// avoid leaking PSK in /proc/pid/cmdline.
+func ApplyWifi(ssid, psk string) bool {
+	if err := config.ValidateSSID(ssid); err != nil {
+		fmt.Printf("[WIFI] Invalid SSID: %v\n", err)
+		return false
+	}
+	if err := config.ValidatePSK(psk); err != nil {
+		fmt.Printf("[WIFI] Invalid PSK: %v\n", err)
+		return false
+	}
+
+	masked := maskSSID(ssid)
+	fmt.Printf("[WIFI] Connecting to '%s'...\n", masked)
+
+	connName := "wifi-push-" + ssid
+
+	// Delete any existing connection with this name (ignore "not found" error)
+	if output, err := exec.Command("nmcli", "connection", "delete", connName).CombinedOutput(); err != nil {
+		// Only warn if it's not a "not found" error
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() != 10 {
+			fmt.Printf("[WIFI] Warning: delete old connection: %s\n", string(output))
+		}
+	}
+
+	// Create connection with explicit WPA-PSK security and autoconnect.
+	// nmcli will write the PSK to a keyfile and NM will auto-activate.
+	args := []string{
+		"connection", "add",
+		"type", "wifi",
+		"con-name", connName,
+		"ssid", ssid,
+		"wifi-sec.key-mgmt", "wpa-psk",
+		"wifi-sec.psk", psk,
+		"connection.autoconnect", "yes",
+	}
+	if output, err := exec.Command("nmcli", args...).CombinedOutput(); err != nil {
+		fmt.Printf("[WIFI] Failed to add connection: %s\n", string(output))
+		return false
+	}
+
+	// Explicitly reload connection from disk so NM picks up the PSK
+	if err := exec.Command("nmcli", "connection", "reload").Run(); err != nil {
+		fmt.Printf("[WIFI] Warning: reload failed: %v\n", err)
+	}
+
+	// Activate the connection with --wait to block until connected or failed
+	cmd := exec.Command("nmcli", "--wait", "30", "connection", "up", connName)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		fmt.Printf("[WIFI] Failed to activate: %s\n", string(output))
+		// Clean up the connection we just added
+		if out, delErr := exec.Command("nmcli", "connection", "delete", connName).CombinedOutput(); delErr != nil {
+			fmt.Printf("[WIFI] Warning: cleanup delete failed: %s\n", string(out))
+		}
+		return false
+	}
+
+	fmt.Printf("[WIFI] Connected to '%s'!\n", masked)
+	markApplied(ssid)
+	return true
+}

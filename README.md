@@ -1,0 +1,298 @@
+# WiFi Push — WiFi setup on Raspberry Pi via BLE
+
+Pushes WiFi credentials from Mac to all Pi devices within BLE range.
+Like Apple Share WiFi, but for Raspberry Pi.
+
+## How it works
+
+```
+Mac                              Pi-1 (wifi-scanner)
+  wifi-push             ──BLE──→    picks up → nmcli connect
+  --ssid X --psk Y      ──BLE──→  Pi-2
+                         ──BLE──→  Pi-N
+```
+
+1. Each Pi runs `wifi-scanner` (systemd) — sleeps while WiFi is connected
+2. WiFi drops → scanner automatically starts BLE scan
+3. On Mac, run `wifi-push` — it becomes a BLE peripheral for 120 seconds
+4. Pi finds the beacon, connects
+5. Pi sends ephemeral X25519 public key (ECDH handshake)
+6. Mac encrypts payload with AES-256-GCM using the shared ECDH secret, signs with SSH key
+7. Pi verifies the signature, decrypts, connects to WiFi via nmcli
+8. WiFi restored → scanner goes to sleep, BLE turns off
+
+Typical recovery time: **~18 seconds** from WiFi loss to reconnection.
+
+## Components
+
+| Component | Runs on | Description |
+|-----------|---------|-------------|
+| `wifi-push` (Go) | Mac / Linux | BLE peripheral, broadcasts signed WiFi credentials |
+| `wifi-scanner` (Go) | Pi | BLE scanner — single static binary, no dependencies |
+
+Both components are Go binaries (~4-5 MB). No Python, no pip, no external dependencies.
+Mac side uses CoreBluetooth via CGo, Linux uses BlueZ D-Bus (pure Go).
+
+## Security
+
+- **Encryption**: ECDH (X25519) + AES-256-GCM — each connection is uniquely encrypted
+- **Authentication**: payload signed with Mac's SSH key (RSA or Ed25519)
+- **Verification**: Pi verifies signature via `~/.ssh/authorized_keys`
+- **Replay protection**: ephemeral ECDH keys (unique shared secret per connection) + 60s cooldown per SSID
+- **Forward secrecy**: compromising the SSH key does not reveal past sessions
+- **Rate limiting**: 30s cooldown per device to prevent BLE spam
+- No extra keys needed — uses existing SSH keys
+
+## Building
+
+```bash
+# Mac side (wifi-push) — on Mac:
+go build -ldflags="-s -w" -o wifi-push ./cmd/wifi-push
+
+# Pi side (wifi-scanner) — cross-compilation:
+# Pi 5, Pi 4, Pi Zero 2W (arm64)
+GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o wifi-scanner ./cmd/wifi-scanner
+
+# Pi Zero W (arm32)
+GOOS=linux GOARCH=arm GOARM=6 go build -ldflags="-s -w" -o wifi-scanner ./cmd/wifi-scanner
+```
+
+## Pi Setup
+
+### 1. Copy the binary
+
+```bash
+scp wifi-scanner USER@PI_HOST:/usr/local/bin/wifi-scanner
+```
+
+### 2. Add Mac's SSH key to authorized_keys
+
+```bash
+# On Mac:
+ssh-copy-id USER@PI_HOST
+```
+
+The Mac's public key (`~/.ssh/id_rsa.pub` or `~/.ssh/id_ed25519.pub`) will be added to `~/.ssh/authorized_keys` on the Pi — the same key is used for WiFi Push verification.
+
+### 3. Bluetooth
+
+```bash
+# Check
+bluetoothctl show | grep Powered
+# Should be: Powered: yes
+
+# If Powered: no
+sudo rfkill unblock bluetooth
+sudo systemctl restart bluetooth
+```
+
+It is recommended to set `ControllerMode = le` in `/etc/bluetooth/main.conf` — Pi only needs BLE, not classic Bluetooth. This fixes the `br-connection-profile-unavailable` error when connecting to Mac.
+
+### 4. Polkit rule for NetworkManager
+
+The scanner runs as a regular user and manages WiFi via nmcli. Permission is required:
+
+```bash
+sudo tee /etc/polkit-1/rules.d/50-wifi-push.rules > /dev/null << 'EOF'
+polkit.addRule(function(action, subject) {
+    var allowed = [
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.wifi.share.protected",
+        "org.freedesktop.NetworkManager.settings.modify.system"
+    ];
+    if (allowed.indexOf(action.id) !== -1 && subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});
+EOF
+```
+
+### 5. Create systemd service
+
+```bash
+sudo tee /etc/systemd/system/ble-wifi-setup.service << 'EOF'
+[Unit]
+Description=BLE WiFi Push Scanner
+After=bluetooth.target
+Requires=bluetooth.target
+
+[Service]
+ExecStart=/usr/local/bin/wifi-scanner
+User=USER
+Group=USER
+SupplementaryGroups=bluetooth netdev
+Environment=WIFI_PUSH_AUTHORIZED_KEYS=/home/USER/.ssh/authorized_keys
+RuntimeDirectory=wifi-push
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+```
+
+Replace `USER` with your username on the Pi.
+
+### 6. NetworkManager dispatcher (optional)
+
+The dispatcher instantly triggers the scanner on WiFi loss (faster than the 10-second poll):
+
+```bash
+sudo tee /etc/NetworkManager/dispatcher.d/99-wifi-push << 'EOF'
+#!/bin/bash
+IFACE="$1"
+ACTION="$2"
+
+case "$IFACE" in wlan0|wl*) ;; *) exit 0;; esac
+
+case "$ACTION" in
+    down|connectivity-change)
+        if ! nmcli -t -f DEVICE,STATE dev | grep -q "wlan0:connected"; then
+            systemctl start ble-wifi-setup.service 2>/dev/null
+        fi
+        ;;
+    up)
+        systemctl stop ble-wifi-setup.service 2>/dev/null
+        ;;
+esac
+EOF
+sudo chmod 755 /etc/NetworkManager/dispatcher.d/99-wifi-push
+```
+
+### 7. Enable and start
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now ble-wifi-setup.service
+```
+
+## Usage
+
+On Mac:
+
+```bash
+# Push WiFi to all Pi devices in range (password will be prompted)
+./wifi-push --ssid "HomeNetwork"
+
+# Via environment variable
+WIFI_PUSH_PASSWORD="secret123" ./wifi-push --ssid "HomeNetwork"
+
+# With specific key and duration
+./wifi-push --ssid "Office" --key ~/.ssh/id_rsa --duration 60
+```
+
+Broadcasts a BLE beacon for 120 seconds (default). All Pi devices in range will pick up the settings.
+
+## Scanner behavior
+
+The scanner operates in two modes:
+
+| WiFi state | Scanner behavior |
+|------------|-----------------|
+| Connected | Sleeping — BLE radio off, CPU ~0% |
+| Disconnected | Actively scanning BLE every 10 seconds |
+
+WiFi check occurs every `--scan-interval` seconds (default 10). If booted without WiFi — scanner starts BLE scan immediately.
+
+Resources on Pi Zero 2W: ~12 MB RAM, ~0% CPU in idle mode.
+
+## CLI flags
+
+### wifi-push
+
+```
+wifi-push [flags]
+
+  --ssid STRING            WiFi SSID (required)
+  --password STRING        WiFi password (or WIFI_PUSH_PASSWORD env; otherwise — prompt)
+  --key PATH               path to SSH private key (default ~/.ssh/id_rsa)
+  --duration N             broadcast duration in seconds (default 120)
+```
+
+### wifi-scanner
+
+```
+wifi-scanner [flags]
+
+  --authorized-keys PATH   path to authorized_keys (default ~/.ssh/authorized_keys)
+  --scan-interval N        seconds between scans (default 10)
+```
+
+Environment variable `WIFI_PUSH_AUTHORIZED_KEYS` is also supported.
+
+## BLE protocol
+
+- Service UUID: `a1b2c3d4-e5f6-7890-abcd-ef1234567890`
+- Handshake UUID: `a1b2c3d4-e5f6-7890-abcd-ef1234567892` (write — Pi → Mac)
+- Payload UUID: `a1b2c3d4-e5f6-7890-abcd-ef1234567891` (read — Mac → Pi)
+- Advertised name: `wifi-push`
+
+Handshake (Pi → Mac): `[32B X25519 ephemeral public key]`
+
+Encrypted payload (Mac → Pi):
+```
+[32B mac_eph_pub][12B nonce][2B ct_len][AES-GCM ciphertext+tag][2B sig_len][signature]
+```
+
+Signature covers: `mac_eph_pub + nonce + ciphertext` (encrypt-then-sign).
+
+HKDF: SHA-256, salt=nil, info=`wifi-push-v2`.
+
+## Project structure
+
+```
+cmd/
+  wifi-push/main.go               — Mac CLI: key loading, BLE peripheral
+  wifi-scanner/main.go            — Pi CLI: key loading, BLE scanner
+internal/
+  ble/scanner.go                  — BLE scan + connect + GATT (Pi, BlueZ D-Bus)
+  crypto/ecdh.go                  — X25519 ECDH + HKDF + AES-256-GCM encrypt/decrypt
+  crypto/sign.go                  — RSA / Ed25519 signing
+  crypto/verify.go                — RSA / Ed25519 signature verification
+  keys/authorized_keys.go         — SSH authorized_keys parsing
+  keys/private_key.go             — SSH private key loading
+  protocol/protocol.go            — payload parsing + decryption (Pi)
+  protocol/encrypt.go             — payload assembly + encryption (Mac)
+  push/push.go                    — shared types
+  push/peripheral_linux.go        — BLE peripheral via BlueZ D-Bus
+  push/peripheral_darwin.go       — BLE peripheral via CoreBluetooth (CGo)
+  push/peripheral_darwin.m        — Objective-C CoreBluetooth wrapper
+  wifi/nmcli.go                   — WiFi setup via nmcli
+__py-version/                     — old Python version (deprecated)
+```
+
+## Management
+
+```bash
+# Logs
+sudo journalctl -u ble-wifi-setup -f
+
+# Status (shows sleeping/scanning)
+sudo systemctl status ble-wifi-setup
+
+# Restart
+sudo systemctl restart ble-wifi-setup
+
+# Stop
+sudo systemctl stop ble-wifi-setup
+```
+
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| `No valid public keys found` | Check the path to authorized_keys and that `ssh-copy-id` was run |
+| `No Bluetooth adapter found` | `sudo systemctl restart bluetooth` + `sudo rfkill unblock bluetooth` |
+| `br-connection-profile-unavailable` | Set `ControllerMode = le` in `/etc/bluetooth/main.conf` |
+| `Insufficient privileges` | Add the polkit rule (step 4) and make sure the user is in the `netdev` group |
+| WiFi not connecting | `nmcli device wifi list` — check if Pi can see the network |
+| `timeout waiting for services` | Restart `bluetooth` and `ble-wifi-setup` |
+| Scanner doesn't start after reboot | Verify: `systemctl is-enabled ble-wifi-setup` = `enabled` |
+
+## Limitations
+
+- BLE range ~10m
+- `wifi-push` on macOS requires CGo (Xcode Command Line Tools)
+- RSA-4096 signature ~512 bytes — requires MTU negotiation (CoreBluetooth handles this automatically)

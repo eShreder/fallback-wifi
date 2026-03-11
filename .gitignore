@@ -1,0 +1,14 @@
+# Binaries
+wifi-push
+wifi-scanner
+*.exe
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

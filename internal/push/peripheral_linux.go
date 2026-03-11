@@ -12,6 +12,8 @@ import (
 
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
+
+	"github.com/fallback-wifi/wifi-scanner/internal/bluez"
 )
 
 const (
@@ -212,23 +214,6 @@ func (a *application) GetManagedObjects() (map[dbus.ObjectPath]map[string]map[st
 	}, nil
 }
 
-func findAdapter(conn *dbus.Conn) (dbus.ObjectPath, error) {
-	obj := conn.Object(bluezBus, "/")
-	var managed map[dbus.ObjectPath]map[string]map[string]dbus.Variant
-	if err := obj.Call(dbusOM+".GetManagedObjects", 0).Store(&managed); err != nil {
-		return "", fmt.Errorf("get managed objects: %w", err)
-	}
-
-	for path, ifaces := range managed {
-		_, hasGatt := ifaces[gattMgrFace]
-		_, hasAdv := ifaces[leAdvMgr]
-		if hasGatt && hasAdv {
-			return path, nil
-		}
-	}
-	return "", fmt.Errorf("no BLE adapter found")
-}
-
 // empty introspection to satisfy BlueZ introspection queries
 const introspectXML = `<node>
   <interface name="org.freedesktop.DBus.ObjectManager">
@@ -259,7 +244,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	}
 	defer conn.Close()
 
-	adapterPath, err := findAdapter(conn)
+	adapterPath, err := bluez.FindAdapter(conn, gattMgrFace, leAdvMgr)
 	if err != nil {
 		return err
 	}

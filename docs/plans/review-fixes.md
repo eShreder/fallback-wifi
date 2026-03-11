@@ -96,12 +96,12 @@
 - [x] run tests — must pass before next task
 
 ### Task 11: Extract shared findAdapter to internal/bluez (MEDIUM #12)
-- [ ] create `internal/bluez/adapter.go` with shared `FindAdapter(conn *dbus.Conn) (dbus.ObjectPath, error)`
-- [ ] update `internal/ble/scanner.go:68-81` to use `bluez.FindAdapter()`
-- [ ] update `internal/push/peripheral_linux.go:197-212` to use `bluez.FindAdapter()`
-- [ ] remove duplicated `findAdapter()` from both files
-- [ ] write test for `FindAdapter` with mock or at minimum compile check
-- [ ] run tests — must pass before next task
+- [x] create `internal/bluez/adapter.go` with shared `FindAdapter(conn *dbus.Conn) (dbus.ObjectPath, error)`
+- [x] update `internal/ble/scanner.go:68-81` to use `bluez.FindAdapter()`
+- [x] update `internal/push/peripheral_linux.go:197-212` to use `bluez.FindAdapter()`
+- [x] remove duplicated `findAdapter()` from both files
+- [x] write test for `FindAdapter` with mock or at minimum compile check
+- [x] run tests — must pass before next task
 
 ### Task 12: Verify acceptance criteria
 - [ ] verify all 4 CRITICAL issues are resolved

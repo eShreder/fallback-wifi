@@ -10,6 +10,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"github.com/fallback-wifi/wifi-scanner/internal/bluez"
 	"github.com/fallback-wifi/wifi-scanner/internal/config"
 	"github.com/fallback-wifi/wifi-scanner/internal/crypto"
 	"github.com/fallback-wifi/wifi-scanner/internal/keys"
@@ -50,7 +51,7 @@ func NewScanner(trustedKeys []keys.TrustedKey) (*Scanner, error) {
 		return nil, fmt.Errorf("connect system bus: %w", err)
 	}
 
-	adapterPath, err := findAdapter(conn)
+	adapterPath, err := bluez.FindAdapter(conn, adapterIface)
 	if err != nil {
 		conn.Close()
 		return nil, err
@@ -64,21 +65,6 @@ func NewScanner(trustedKeys []keys.TrustedKey) (*Scanner, error) {
 		trustedKeys: trustedKeys,
 		deviceSeen:  make(map[string]time.Time),
 	}, nil
-}
-
-func findAdapter(conn *dbus.Conn) (dbus.ObjectPath, error) {
-	obj := conn.Object(bluezBus, "/")
-	var managed map[dbus.ObjectPath]map[string]map[string]dbus.Variant
-	if err := obj.Call(dbusOM+".GetManagedObjects", 0).Store(&managed); err != nil {
-		return "", fmt.Errorf("get managed objects: %w", err)
-	}
-
-	for path, ifaces := range managed {
-		if _, ok := ifaces[adapterIface]; ok {
-			return path, nil
-		}
-	}
-	return "", fmt.Errorf("no Bluetooth adapter found")
 }
 
 // Run starts the scanner loop. It blocks until an error occurs.

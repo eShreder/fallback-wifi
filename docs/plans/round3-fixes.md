@@ -102,12 +102,12 @@
 - [x] run tests — must pass before next task
 
 ### Task 10: Decompose ble/scanner.go (MEDIUM)
-- [ ] extract `connectAndRead` logic into `internal/ble/connection.go`
-- [ ] extract WiFi state checking (`parseNmcliDeviceState`, `isWifiConnected`) into `internal/ble/wificheck.go`
-- [ ] extract D-Bus signal handling into `internal/ble/signals.go`
-- [ ] keep `scanner.go` as orchestrator (~200 lines) importing the extracted modules
-- [ ] move existing `scanner_test.go` tests to appropriate new test files
-- [ ] run tests — must pass before next task
+- [x] extract `connectAndRead` logic into `internal/ble/connection.go`
+- [x] extract WiFi state checking (`parseNmcliDeviceState`, `isWifiConnected`) into `internal/ble/wificheck.go`
+- [x] extract D-Bus signal handling into `internal/ble/signals.go`
+- [x] keep `scanner.go` as orchestrator (~200 lines) importing the extracted modules
+- [x] move existing `scanner_test.go` tests to appropriate new test files
+- [x] run tests — must pass before next task
 
 ### Task 11: Minor fixes (LOW batch)
 - [ ] sanitize BLE device name before logging (strip control chars/ANSI escapes) in `ble/scanner.go`

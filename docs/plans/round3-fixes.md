@@ -63,10 +63,10 @@
 - [x] run tests — must pass before next task
 
 ### Task 5: Add Notify support to macOS peripheral (MEDIUM)
-- [ ] in `internal/push/peripheral_darwin.m`, add `CBCharacteristicPropertyNotify` to payload characteristic
-- [ ] after payload is written to store, call `updateValue:forCharacteristic:onSubscribedCentrals:`
-- [ ] test manually on macOS (document in Post-Completion)
-- [ ] run tests — must pass before next task
+- [x] in `internal/push/peripheral_darwin.m`, add `CBCharacteristicPropertyNotify` to payload characteristic
+- [x] after payload is written to store, call `updateValue:forCharacteristic:onSubscribedCentrals:`
+- [x] test manually on macOS (document in Post-Completion)
+- [x] run tests — must pass before next task
 
 ### Task 6: Add rate limiting to macOS peripheral (MEDIUM)
 - [ ] in `internal/push/peripheral_darwin.go`, import and use `handshakeRateLimit` from `push/ratelimit.go`

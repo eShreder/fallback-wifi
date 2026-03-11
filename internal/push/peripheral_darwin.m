@@ -8,6 +8,7 @@
 @property (copy) NSString *handshakeUUIDStr;
 @property (copy) NSString *payloadUUIDStr;
 @property (assign) BOOL shouldStop;
+@property (strong) CBMutableCharacteristic *payloadChar;
 @end
 
 @implementation WifiPushDelegate
@@ -28,9 +29,10 @@
 
         CBMutableCharacteristic *plChar = [[CBMutableCharacteristic alloc]
             initWithType:plUUID
-            properties:CBCharacteristicPropertyRead
+            properties:(CBCharacteristicPropertyRead | CBCharacteristicPropertyNotify)
             value:nil
             permissions:CBAttributePermissionsReadable];
+        self.payloadChar = plChar;
 
         CBMutableService *service = [[CBMutableService alloc] initWithType:svcUUID primary:YES];
         service.characteristics = @[hsChar, plChar];
@@ -135,5 +137,15 @@ void stopPeripheral(void) {
     if (delegate) {
         delegate.shouldStop = YES;
         [delegate.manager stopAdvertising];
+    }
+}
+
+void notifyPayloadSubscribers(const void *data, int dataLen) {
+    if (delegate && delegate.payloadChar && delegate.manager) {
+        NSData *nsData = [NSData dataWithBytes:data length:dataLen];
+        delegate.payloadChar.value = nsData;
+        [delegate.manager updateValue:nsData
+                    forCharacteristic:delegate.payloadChar
+                 onSubscribedCentrals:nil];
     }
 }

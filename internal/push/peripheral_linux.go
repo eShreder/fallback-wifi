@@ -95,6 +95,7 @@ type handshakeCharacteristic struct {
 	encrypt   EncryptFunc
 	store     *payloadStore
 	rateLimit *handshakeRateLimit
+	conn      *dbus.Conn // for emitting PropertiesChanged after payload write
 }
 
 type payloadStore struct {
@@ -153,6 +154,15 @@ func (c *handshakeCharacteristic) WriteValue(value []byte, options map[string]db
 	c.store.mu.Lock()
 	c.store.data = payload
 	c.store.mu.Unlock()
+
+	// Emit PropertiesChanged so BlueZ sends a BLE notification to the central
+	if c.conn != nil {
+		c.conn.Emit(dbus.ObjectPath(payloadPath),
+			dbusProp+".PropertiesChanged",
+			gattChrc,
+			map[string]dbus.Variant{"Value": dbus.MakeVariant(payload)},
+			[]string{})
+	}
 	return nil
 }
 
@@ -169,7 +179,7 @@ func (c *payloadCharacteristic) GetAll(iface string) (map[string]dbus.Variant, *
 	return map[string]dbus.Variant{
 		"Service": dbus.MakeVariant(dbus.ObjectPath(svcPath)),
 		"UUID":    dbus.MakeVariant(c.uuid),
-		"Flags":   dbus.MakeVariant([]string{"read"}),
+		"Flags":   dbus.MakeVariant([]string{"read", "notify"}),
 	}, nil
 }
 
@@ -252,7 +262,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	store := &payloadStore{}
 
 	svc := &service{uuid: serviceUUID}
-	hsChrc := &handshakeCharacteristic{uuid: handshakeUUID, encrypt: encrypt, store: store, rateLimit: newHandshakeRateLimit()}
+	hsChrc := &handshakeCharacteristic{uuid: handshakeUUID, encrypt: encrypt, store: store, rateLimit: newHandshakeRateLimit(), conn: conn}
 	plChrc := &payloadCharacteristic{uuid: payloadUUID, store: store}
 	ad := &advertisement{serviceUUID: serviceUUID}
 	app := &application{svc: svc, hsChrc: hsChrc, plChrc: plChrc, ad: ad}
@@ -309,6 +319,7 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 	case sig := <-sigCh:
 		fmt.Printf("\n[BLE] Got %v\n", sig)
 	}
+	signal.Stop(sigCh)
 
 	// Cleanup
 	if err := advMgr.Call(leAdvMgr+".UnregisterAdvertisement", 0, dbus.ObjectPath(adPath)).Err; err != nil {

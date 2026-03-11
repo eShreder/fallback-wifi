@@ -232,7 +232,7 @@ Environment variable `WIFI_PUSH_AUTHORIZED_KEYS` is also supported.
 
 Handshake (Pi → Mac): `[32B X25519 ephemeral public key]`
 
-Encrypted payload (Mac → Pi):
+Encrypted payload (Mac → Pi, max 16 KiB):
 ```
 [32B mac_eph_pub][12B nonce][2B ct_len][AES-GCM ciphertext+tag][2B sig_len][signature]
 ```
@@ -249,6 +249,9 @@ cmd/
   wifi-scanner/main.go            — Pi CLI: key loading, BLE scanner
 internal/
   ble/scanner.go                  — BLE scan + connect + GATT (Pi, BlueZ D-Bus)
+  bluez/adapter.go                — shared BlueZ adapter discovery (D-Bus)
+  config/constants.go             — protocol constants and payload sizes
+  config/validate.go              — SSID/PSK validation + conn-name sanitization
   crypto/ecdh.go                  — X25519 ECDH + HKDF + AES-256-GCM encrypt/decrypt
   crypto/sign.go                  — RSA / Ed25519 signing
   crypto/verify.go                — RSA / Ed25519 signature verification
@@ -260,6 +263,7 @@ internal/
   push/peripheral_linux.go        — BLE peripheral via BlueZ D-Bus
   push/peripheral_darwin.go       — BLE peripheral via CoreBluetooth (CGo)
   push/peripheral_darwin.m        — Objective-C CoreBluetooth wrapper
+  push/ratelimit.go               — per-device BLE handshake rate limiting
   wifi/nmcli.go                   — WiFi setup via nmcli
 __py-version/                     — old Python version (deprecated)
 ```

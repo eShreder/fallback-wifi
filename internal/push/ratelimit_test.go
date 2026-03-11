@@ -71,31 +71,6 @@ func TestHandshakeRateLimit_IndependentDevices(t *testing.T) {
 	}
 }
 
-func TestHandshakeRateLimit_CleanupAll(t *testing.T) {
-	now := time.Now()
-	rl := newHandshakeRateLimit()
-	rl.now = func() time.Time { return now }
-
-	dev1 := "dev1"
-	dev2 := "dev2"
-
-	for i := 0; i < maxHandshakeFailures; i++ {
-		rl.recordFailure(dev1)
-		rl.recordFailure(dev2)
-	}
-
-	// Advance past window and cleanup
-	rl.now = func() time.Time { return now.Add(rateLimitWindow + time.Second) }
-	rl.cleanupAll()
-
-	rl.mu.Lock()
-	remaining := len(rl.failures)
-	rl.mu.Unlock()
-
-	if remaining != 0 {
-		t.Errorf("expected 0 entries after cleanup, got %d", remaining)
-	}
-}
 
 func TestHandshakeRateLimit_PartialExpiry(t *testing.T) {
 	now := time.Now()

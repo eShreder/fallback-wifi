@@ -64,13 +64,3 @@ func (r *handshakeRateLimit) cleanupLocked(device string) {
 		r.failures[device] = times[:n]
 	}
 }
-
-// cleanupAll removes stale entries for all devices. Call periodically.
-func (r *handshakeRateLimit) cleanupAll() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	for device := range r.failures {
-		r.cleanupLocked(device)
-	}
-}

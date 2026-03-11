@@ -73,7 +73,8 @@ func markApplied(ssid string) {
 	}
 }
 
-func maskSSID(ssid string) string {
+// MaskSSID returns a partially masked SSID for safe logging.
+func MaskSSID(ssid string) string {
 	if len(ssid) > 3 {
 		return ssid[:3] + "***"
 	}
@@ -94,7 +95,7 @@ func ApplyWifi(ssid, psk string) bool {
 		return false
 	}
 
-	masked := maskSSID(ssid)
+	masked := MaskSSID(ssid)
 	fmt.Printf("[WIFI] Connecting to '%s'...\n", masked)
 
 	connName := "wifi-push-" + config.SanitizeConnName(ssid)

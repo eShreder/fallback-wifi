@@ -396,12 +396,7 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 		return
 	}
 
-	masked := cfg.SSID
-	if len(masked) > 3 {
-		masked = masked[:3] + "***"
-	} else {
-		masked = "***"
-	}
+	masked := wifi.MaskSSID(cfg.SSID)
 	fmt.Printf("[VERIFY] Signature valid, decrypted! SSID: %s\n", masked)
 
 	if wifi.WasRecentlyApplied(cfg.SSID) {
@@ -558,7 +553,7 @@ func parseNmcliDeviceState(output string) bool {
 			continue
 		}
 		device, state := parts[0], parts[1]
-		if (strings.HasPrefix(device, "wl") || strings.HasPrefix(device, "wlan")) && state == "connected" {
+		if strings.HasPrefix(device, "wl") && state == "connected" {
 			return true
 		}
 	}

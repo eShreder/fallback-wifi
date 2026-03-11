@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/binary"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -124,25 +125,15 @@ func TestDecryptAndVerify_InvalidCtLen(t *testing.T) {
 func TestWifiConfig_NoTSField(t *testing.T) {
 	// Verify WifiConfig only contains SSID and PSK — no timestamp field.
 	// Ephemeral ECDH keys prevent replay, making timestamps unnecessary.
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	piKP, _ := crypto.GenerateECDHKeypair()
-
-	payload, err := EncryptPayload("MySSID", "secret", priv, piKP.PublicKey[:])
-	if err != nil {
-		t.Fatalf("EncryptPayload: %v", err)
+	typ := reflect.TypeOf(WifiConfig{})
+	if typ.NumField() != 2 {
+		t.Errorf("WifiConfig has %d fields, want 2 (SSID + PSK only)", typ.NumField())
 	}
-
-	trusted := []keys.TrustedKey{{Ed25519Key: pub}}
-	cfg, err := DecryptAndVerify(payload, piKP.PrivateKey, trusted)
-	if err != nil {
-		t.Fatalf("DecryptAndVerify: %v", err)
-	}
-
-	if cfg.SSID != "MySSID" {
-		t.Errorf("SSID = %q, want %q", cfg.SSID, "MySSID")
-	}
-	if cfg.PSK != "secret" {
-		t.Errorf("PSK = %q, want %q", cfg.PSK, "secret")
+	for i := 0; i < typ.NumField(); i++ {
+		name := typ.Field(i).Name
+		if name != "SSID" && name != "PSK" {
+			t.Errorf("unexpected WifiConfig field: %s", name)
+		}
 	}
 }
 

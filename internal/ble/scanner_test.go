@@ -2,7 +2,6 @@ package ble
 
 import (
 	"testing"
-	"time"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -115,21 +114,12 @@ func TestIsPayloadValueChange(t *testing.T) {
 	}
 }
 
-func TestConnectTimeoutConstant(t *testing.T) {
-	if connectTimeout != 30*time.Second {
-		t.Errorf("connectTimeout = %v, want 30s", connectTimeout)
-	}
-}
-
 func TestIsWifiConnectedGracefulFailure(t *testing.T) {
-	// When nmcli is not available or fails, isWifiConnected should return false
-	// (not hang or panic). This also exercises the CommandContext timeout path
-	// since the function now uses exec.CommandContext with a 10s timeout.
+	// In CI/test environments without nmcli, isWifiConnected should return false.
 	result := isWifiConnected()
-	// In CI/test environments without nmcli, this should return false gracefully.
-	// We can't assert true/false since it depends on the environment,
-	// but we verify it doesn't panic or hang.
-	_ = result
+	if result {
+		t.Log("isWifiConnected returned true — WiFi present in test environment")
+	}
 }
 
 func TestParseNmcliDeviceState(t *testing.T) {
@@ -199,4 +189,3 @@ func TestParseNmcliDeviceState(t *testing.T) {
 		})
 	}
 }
-

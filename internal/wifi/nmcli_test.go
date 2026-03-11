@@ -1,12 +1,21 @@
 package wifi
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
-func TestCmdTimeoutConstant(t *testing.T) {
-	if cmdTimeout != 15*time.Second {
-		t.Errorf("cmdTimeout = %v, want 15s", cmdTimeout)
+func TestMaskSSID(t *testing.T) {
+	tests := []struct {
+		ssid string
+		want string
+	}{
+		{"HomeNetwork", "Hom***"},
+		{"AB", "***"},
+		{"", "***"},
+		{"ABCD", "ABC***"},
+	}
+	for _, tt := range tests {
+		got := MaskSSID(tt.ssid)
+		if got != tt.want {
+			t.Errorf("MaskSSID(%q) = %q, want %q", tt.ssid, got, tt.want)
+		}
 	}
 }

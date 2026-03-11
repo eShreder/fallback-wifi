@@ -76,12 +76,12 @@
 - [x] run tests — must pass before next task
 
 ### Task 7: Clear cryptographic material from memory (MEDIUM)
-- [ ] in `crypto/ecdh.go:DeriveAESKey`, defer-zero `sharedSecret` slice after use
-- [ ] in `protocol/encrypt.go:EncryptPayload`, defer-zero ephemeral `kp.PrivateKey`
-- [ ] in `protocol/protocol.go:DecryptAndVerify`, defer-zero `piPrivKey` related data where accessible
-- [ ] in `keys/private_key.go`, defer-zero `data` (PEM bytes) after parsing
-- [ ] add comment in `cmd/wifi-push/main.go` documenting Go string immutability limitation for `pwd`
-- [ ] run tests — must pass before next task
+- [x] in `crypto/ecdh.go:DeriveAESKey`, defer-zero `sharedSecret` slice after use
+- [x] in `protocol/encrypt.go:EncryptPayload`, defer-zero ephemeral `kp.PrivateKey`
+- [x] in `protocol/protocol.go:DecryptAndVerify`, defer-zero `piPrivKey` related data where accessible
+- [x] in `keys/private_key.go`, defer-zero `data` (PEM bytes) after parsing
+- [x] add comment in `cmd/wifi-push/main.go` documenting Go string immutability limitation for `pwd`
+- [x] run tests — must pass before next task
 
 ### Task 8: Deduplicate D-Bus constants (MEDIUM)
 - [ ] move `bluezBus`, `dbusOM`, `dbusProp`, `adapterIface`, `deviceIface` to `internal/bluez/constants.go` as exported constants

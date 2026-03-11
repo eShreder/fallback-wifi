@@ -29,6 +29,11 @@ func LoadPrivateKey(path string) (crypto.Signer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read private key: %w", err)
 	}
+	defer func() {
+		for i := range data {
+			data[i] = 0
+		}
+	}()
 
 	key, err := ssh.ParseRawPrivateKey(data)
 	if err != nil {

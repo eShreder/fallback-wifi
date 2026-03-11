@@ -45,6 +45,10 @@ func main() {
 	}
 
 	// Resolve password
+	// NOTE: pwd is a Go string and thus immutable/non-zeroable in memory.
+	// The GC may copy it, and we cannot reliably clear it. This is a known
+	// limitation of Go for in-memory secret handling. For higher assurance,
+	// consider passing credentials via file descriptor or keyring.
 	pwd := *password
 	if pwd == "" {
 		pwd = os.Getenv("WIFI_PUSH_PASSWORD")

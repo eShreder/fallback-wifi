@@ -43,6 +43,11 @@ func DeriveAESKey(privateKey [32]byte, peerPublicKey []byte) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("X25519 exchange: %w", err)
 	}
+	defer func() {
+		for i := range sharedSecret {
+			sharedSecret[i] = 0
+		}
+	}()
 
 	hkdfReader := hkdf.New(sha256.New, sharedSecret, nil, []byte(config.HKDFInfo))
 	aesKey := make([]byte, 32)

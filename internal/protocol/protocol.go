@@ -22,6 +22,12 @@ type WifiConfig struct {
 //
 //	[32B mac_eph_pub][12B nonce][2B ct_len][ciphertext+GCM_tag][2B sig_len][signature]
 func DecryptAndVerify(raw []byte, piPrivKey [32]byte, trustedKeys []keys.TrustedKey) (*WifiConfig, error) {
+	defer func() {
+		for i := range piPrivKey {
+			piPrivKey[i] = 0
+		}
+	}()
+
 	if len(raw) < config.MinPayloadSize {
 		return nil, fmt.Errorf("payload too short: %dB (min %d)", len(raw), config.MinPayloadSize)
 	}
@@ -67,6 +73,11 @@ func DecryptAndVerify(raw []byte, piPrivKey [32]byte, trustedKeys []keys.Trusted
 	if err != nil {
 		return nil, fmt.Errorf("derive AES key: %w", err)
 	}
+	defer func() {
+		for i := range aesKey {
+			aesKey[i] = 0
+		}
+	}()
 
 	plaintext, err := crypto.DecryptAESGCM(aesKey, nonce, ciphertext)
 	if err != nil {

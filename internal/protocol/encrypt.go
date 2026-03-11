@@ -24,6 +24,11 @@ func EncryptPayload(ssid, psk string, signer crypto.Signer, peerEphPubKey []byte
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		for i := range kp.PrivateKey {
+			kp.PrivateKey[i] = 0
+		}
+	}()
 
 	// ECDH + HKDF → AES key
 	aesKey, err := wcrypto.DeriveAESKey(kp.PrivateKey, peerEphPubKey)

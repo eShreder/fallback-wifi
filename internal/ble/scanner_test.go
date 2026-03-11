@@ -2,6 +2,7 @@ package ble
 
 import (
 	"testing"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -113,3 +114,10 @@ func TestIsPayloadValueChange(t *testing.T) {
 		})
 	}
 }
+
+func TestConnectTimeoutConstant(t *testing.T) {
+	if connectTimeout != 30*time.Second {
+		t.Errorf("connectTimeout = %v, want 30s", connectTimeout)
+	}
+}
+

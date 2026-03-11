@@ -1,6 +1,7 @@
 package ble
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -24,10 +25,10 @@ const (
 	deviceIface   = "org.bluez.Device1"
 	gattChrcIface = "org.bluez.GattCharacteristic1"
 
-	cooldownPerDevice      = 30 * time.Second
-	deviceSeenMaxAge       = 1 * time.Hour
-	deviceSeenCleanup      = 10 * time.Minute
-	payloadNotifyTimeout   = 10 * time.Second
+	cooldownPerDevice    = 30 * time.Second
+	deviceSeenMaxAge     = 1 * time.Hour
+	deviceSeenCleanup    = 10 * time.Minute
+	connectTimeout       = 30 * time.Second
 )
 
 // Scanner handles BLE scanning and WiFi credential processing.
@@ -297,6 +298,9 @@ func (s *Scanner) checkDevice(path dbus.ObjectPath, properties map[string]dbus.V
 }
 
 func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
+	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
+	defer cancel()
+
 	defer func() {
 		s.mu.Lock()
 		s.processing = false
@@ -331,8 +335,13 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	}()
 
 	// Wait for ServicesResolved using D-Bus signal instead of polling
-	if err := s.waitServicesResolved(devicePath, 15*time.Second); err != nil {
+	if err := s.waitServicesResolved(ctx, devicePath); err != nil {
 		fmt.Printf("[BLE] %v\n", err)
+		return
+	}
+
+	if ctx.Err() != nil {
+		fmt.Printf("[BLE] Connect timeout exceeded\n")
 		return
 	}
 
@@ -340,6 +349,11 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	handshakePath, payloadPath, err := s.findCharacteristics()
 	if err != nil {
 		fmt.Printf("[BLE] %v\n", err)
+		return
+	}
+
+	if ctx.Err() != nil {
+		fmt.Printf("[BLE] Connect timeout exceeded\n")
 		return
 	}
 
@@ -361,8 +375,13 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	fmt.Println("[BLE] Handshake sent (32B X25519 public key)")
 
 	// Wait for Mac to compute and write payload via BLE notification
-	if err := s.waitPayloadNotification(payloadPath, payloadNotifyTimeout); err != nil {
+	if err := s.waitPayloadNotification(ctx, payloadPath); err != nil {
 		fmt.Printf("[BLE] %v\n", err)
+		return
+	}
+
+	if ctx.Err() != nil {
+		fmt.Printf("[BLE] Connect timeout exceeded\n")
 		return
 	}
 
@@ -406,13 +425,11 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	wifi.ApplyWifi(cfg.SSID, cfg.PSK)
 }
 
-func (s *Scanner) waitServicesResolved(devicePath dbus.ObjectPath, timeout time.Duration) error {
+func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.ObjectPath) error {
 	// Subscribe to PropertiesChanged on this specific device
 	ch := make(chan *dbus.Signal, 16)
 	s.conn.Signal(ch)
 	defer s.conn.RemoveSignal(ch)
-
-	deadline := time.After(timeout)
 
 	// Check current state first
 	obj := s.conn.Object(bluezBus, devicePath)
@@ -442,7 +459,7 @@ func (s *Scanner) waitServicesResolved(devicePath dbus.ObjectPath, timeout time.
 					return nil
 				}
 			}
-		case <-deadline:
+		case <-ctx.Done():
 			return fmt.Errorf("timeout waiting for services to resolve")
 		}
 	}
@@ -451,7 +468,7 @@ func (s *Scanner) waitServicesResolved(devicePath dbus.ObjectPath, timeout time.
 // waitPayloadNotification subscribes to BLE notifications on the payload
 // characteristic and waits for the Value property to change, indicating the
 // peripheral has written the encrypted payload.
-func (s *Scanner) waitPayloadNotification(payloadPath dbus.ObjectPath, timeout time.Duration) error {
+func (s *Scanner) waitPayloadNotification(ctx context.Context, payloadPath dbus.ObjectPath) error {
 	ch := make(chan *dbus.Signal, 16)
 	s.conn.Signal(ch)
 	defer s.conn.RemoveSignal(ch)
@@ -463,7 +480,6 @@ func (s *Scanner) waitPayloadNotification(payloadPath dbus.ObjectPath, timeout t
 	}
 	defer payloadChrc.Call(gattChrcIface+".StopNotify", 0)
 
-	deadline := time.After(timeout)
 	for {
 		select {
 		case sig := <-ch:
@@ -471,7 +487,7 @@ func (s *Scanner) waitPayloadNotification(payloadPath dbus.ObjectPath, timeout t
 				continue
 			}
 			return nil
-		case <-deadline:
+		case <-ctx.Done():
 			return fmt.Errorf("timeout waiting for payload notification")
 		}
 	}

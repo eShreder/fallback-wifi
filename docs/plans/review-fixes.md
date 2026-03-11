@@ -52,11 +52,11 @@
 - [x] run tests — must pass before next task
 
 ### Task 4: Add context.WithTimeout to connectAndRead (CRITICAL #4)
-- [ ] add `connectTimeout = 30 * time.Second` constant in `internal/ble/scanner.go`
-- [ ] create context with timeout at start of `connectAndRead()`
-- [ ] propagate context cancellation to D-Bus calls where possible
-- [ ] ensure cleanup (disconnect, RemoveDevice) runs even on timeout via `defer`
-- [ ] run tests — must pass before next task
+- [x] add `connectTimeout = 30 * time.Second` constant in `internal/ble/scanner.go`
+- [x] create context with timeout at start of `connectAndRead()`
+- [x] propagate context cancellation to D-Bus calls where possible
+- [x] ensure cleanup (disconnect, RemoveDevice) runs even on timeout via `defer`
+- [x] run tests — must pass before next task
 
 ### Task 5: Add exec.CommandContext timeouts for all nmcli calls (HIGH #5)
 - [ ] in `internal/wifi/nmcli.go`, add `cmdTimeout = 15 * time.Second` constant

@@ -44,12 +44,12 @@
 - [x] run tests — must pass before next task
 
 ### Task 3: Replace handshake/payload sleep with BLE notification (CRITICAL #3)
-- [ ] in `internal/ble/scanner.go:364`, remove `time.Sleep(payloadComputeWait)`
-- [ ] after writing handshake, subscribe to PropertiesChanged on payload characteristic
-- [ ] wait for `Value` property change signal (with timeout from task 4's context)
-- [ ] read payload only after notification received
-- [ ] remove `payloadComputeWait` constant (no longer needed)
-- [ ] run tests — must pass before next task
+- [x] in `internal/ble/scanner.go:364`, remove `time.Sleep(payloadComputeWait)`
+- [x] after writing handshake, subscribe to PropertiesChanged on payload characteristic
+- [x] wait for `Value` property change signal (with timeout from task 4's context)
+- [x] read payload only after notification received
+- [x] remove `payloadComputeWait` constant (no longer needed)
+- [x] run tests — must pass before next task
 
 ### Task 4: Add context.WithTimeout to connectAndRead (CRITICAL #4)
 - [ ] add `connectTimeout = 30 * time.Second` constant in `internal/ble/scanner.go`

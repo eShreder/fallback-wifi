@@ -24,10 +24,10 @@ const (
 	deviceIface   = "org.bluez.Device1"
 	gattChrcIface = "org.bluez.GattCharacteristic1"
 
-	cooldownPerDevice  = 30 * time.Second
-	deviceSeenMaxAge   = 1 * time.Hour
-	deviceSeenCleanup  = 10 * time.Minute
-	payloadComputeWait = 200 * time.Millisecond
+	cooldownPerDevice      = 30 * time.Second
+	deviceSeenMaxAge       = 1 * time.Hour
+	deviceSeenCleanup      = 10 * time.Minute
+	payloadNotifyTimeout   = 10 * time.Second
 )
 
 // Scanner handles BLE scanning and WiFi credential processing.
@@ -360,8 +360,11 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 	}
 	fmt.Println("[BLE] Handshake sent (32B X25519 public key)")
 
-	// Small delay to allow Mac to compute payload
-	time.Sleep(payloadComputeWait)
+	// Wait for Mac to compute and write payload via BLE notification
+	if err := s.waitPayloadNotification(payloadPath, payloadNotifyTimeout); err != nil {
+		fmt.Printf("[BLE] %v\n", err)
+		return
+	}
 
 	// Read encrypted payload
 	payloadChrc := s.conn.Object(bluezBus, payloadPath)
@@ -443,6 +446,54 @@ func (s *Scanner) waitServicesResolved(devicePath dbus.ObjectPath, timeout time.
 			return fmt.Errorf("timeout waiting for services to resolve")
 		}
 	}
+}
+
+// waitPayloadNotification subscribes to BLE notifications on the payload
+// characteristic and waits for the Value property to change, indicating the
+// peripheral has written the encrypted payload.
+func (s *Scanner) waitPayloadNotification(payloadPath dbus.ObjectPath, timeout time.Duration) error {
+	ch := make(chan *dbus.Signal, 16)
+	s.conn.Signal(ch)
+	defer s.conn.RemoveSignal(ch)
+
+	// Start notifications on the payload characteristic
+	payloadChrc := s.conn.Object(bluezBus, payloadPath)
+	if err := payloadChrc.Call(gattChrcIface+".StartNotify", 0).Err; err != nil {
+		return fmt.Errorf("start notify on payload: %w", err)
+	}
+	defer payloadChrc.Call(gattChrcIface+".StopNotify", 0)
+
+	deadline := time.After(timeout)
+	for {
+		select {
+		case sig := <-ch:
+			if !isPayloadValueChange(sig, payloadPath) {
+				continue
+			}
+			return nil
+		case <-deadline:
+			return fmt.Errorf("timeout waiting for payload notification")
+		}
+	}
+}
+
+// isPayloadValueChange returns true if the D-Bus signal represents a
+// PropertiesChanged event on the given path with a "Value" property update
+// on the GattCharacteristic1 interface.
+func isPayloadValueChange(sig *dbus.Signal, payloadPath dbus.ObjectPath) bool {
+	if sig.Path != payloadPath || sig.Name != dbusProp+".PropertiesChanged" {
+		return false
+	}
+	if len(sig.Body) < 2 {
+		return false
+	}
+	iface, _ := sig.Body[0].(string)
+	if iface != gattChrcIface {
+		return false
+	}
+	changed, _ := sig.Body[1].(map[string]dbus.Variant)
+	_, ok := changed["Value"]
+	return ok
 }
 
 func (s *Scanner) findCharacteristics() (handshake, payload dbus.ObjectPath, err error) {

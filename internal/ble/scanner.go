@@ -346,7 +346,7 @@ func (s *Scanner) connectAndRead(devicePath dbus.ObjectPath) {
 
 	// Subscribe to payload notifications BEFORE writing the handshake
 	// to avoid a race where the peripheral responds before we're listening.
-	notifyCh, cleanup, err := s.subscribePayloadNotification(payloadPath)
+	notifyCh, cleanup, err := s.subscribePayloadNotification(ctx, payloadPath)
 	if err != nil {
 		fmt.Printf("[BLE] %v\n", err)
 		return
@@ -444,19 +444,16 @@ func (s *Scanner) waitServicesResolved(ctx context.Context, devicePath dbus.Obje
 	}
 }
 
-// waitPayloadNotification subscribes to BLE notifications on the payload
-// characteristic and waits for the Value property to change, indicating the
-// peripheral has written the encrypted payload.
 // subscribePayloadNotification registers a D-Bus signal listener and starts
 // notifications on the payload characteristic. It returns a channel that
 // receives signals, and a cleanup function. This must be called BEFORE writing
 // the handshake to avoid missing a fast peripheral response.
-func (s *Scanner) subscribePayloadNotification(payloadPath dbus.ObjectPath) (<-chan *dbus.Signal, func(), error) {
+func (s *Scanner) subscribePayloadNotification(ctx context.Context, payloadPath dbus.ObjectPath) (<-chan *dbus.Signal, func(), error) {
 	ch := make(chan *dbus.Signal, 16)
 	s.conn.Signal(ch)
 
 	payloadChrc := s.conn.Object(bluezBus, payloadPath)
-	if err := payloadChrc.Call(gattChrcIface+".StartNotify", 0).Err; err != nil {
+	if err := payloadChrc.CallWithContext(ctx, gattChrcIface+".StartNotify", 0).Err; err != nil {
 		s.conn.RemoveSignal(ch)
 		return nil, nil, fmt.Errorf("start notify on payload: %w", err)
 	}

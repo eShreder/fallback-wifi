@@ -22,7 +22,7 @@ sequenceDiagram
     Note over Pi: WiFi restored → back to sleep
 ```
 
-Typical recovery time: **~18 seconds** from WiFi loss to reconnection.
+Typical recovery time: **~6 seconds** from BLE discovery to WiFi connected.
 
 ## Components
 
@@ -33,6 +33,31 @@ Typical recovery time: **~18 seconds** from WiFi loss to reconnection.
 
 Both components are Go binaries (~4-5 MB). No Python, no pip, no external dependencies.
 Mac side uses CoreBluetooth via CGo, Linux uses BlueZ D-Bus (pure Go).
+
+## Quick setup
+
+**Mac:** build `wifi-push`, have an SSH key (`~/.ssh/id_rsa` or `id_ed25519`).
+
+**Pi (one-time):**
+
+```bash
+# 1. Copy binary
+scp wifi-scanner USER@PI:/usr/local/bin/
+
+# 2. Add Mac's SSH key
+ssh-copy-id USER@PI
+
+# 3. Set Bluetooth to LE-only mode
+sudo sed -i 's/^#ControllerMode = dual/ControllerMode = le/' /etc/bluetooth/main.conf
+sudo systemctl restart bluetooth
+
+# 4. Add polkit rule for NetworkManager (see detailed setup below)
+
+# 5. Create systemd service (see detailed setup below)
+sudo systemctl enable --now ble-wifi-setup
+```
+
+Detailed instructions for each step — [below](#pi-setup).
 
 ## Security
 
@@ -76,19 +101,28 @@ ssh-copy-id USER@PI_HOST
 
 The Mac's public key (`~/.ssh/id_rsa.pub` or `~/.ssh/id_ed25519.pub`) will be added to `~/.ssh/authorized_keys` on the Pi — the same key is used for WiFi Push verification.
 
-### 3. Bluetooth
+### 3. Bluetooth — LE-only mode
+
+Set `ControllerMode = le` in `/etc/bluetooth/main.conf`:
 
 ```bash
-# Check
-bluetoothctl show | grep Powered
-# Should be: Powered: yes
-
-# If Powered: no
-sudo rfkill unblock bluetooth
+sudo sed -i 's/^#ControllerMode = dual/ControllerMode = le/' /etc/bluetooth/main.conf
 sudo systemctl restart bluetooth
 ```
 
-It is recommended to set `ControllerMode = le` in `/etc/bluetooth/main.conf` — Pi only needs BLE, not classic Bluetooth. This fixes the `br-connection-profile-unavailable` error when connecting to Mac.
+Verify:
+
+```bash
+bluetoothctl show | grep Powered
+# Should be: Powered: yes
+
+sudo btmgmt info | grep "current settings"
+# Should contain "le" but NOT "br/edr"
+```
+
+This is **required** — without it BlueZ tries classic Bluetooth (BR/EDR) to connect to Mac and fails with `br-connection-profile-unavailable`. Pi only needs BLE for wifi-push.
+
+If Bluetooth is off: `sudo rfkill unblock bluetooth && sudo systemctl restart bluetooth`.
 
 ### 4. Polkit rule for NetworkManager
 

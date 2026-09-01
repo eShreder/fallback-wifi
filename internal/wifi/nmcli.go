@@ -112,7 +112,10 @@ func (n *NmcliApplier) Apply(ssid, psk string) error {
 	}
 
 	// Create connection with explicit WPA-PSK security and autoconnect.
-	// nmcli will write the PSK to a keyfile and NM will auto-activate.
+	// 'connection add' goes through NM's D-Bus API, so NM already holds the
+	// profile and its PSK in memory — no 'connection reload' is needed (and it
+	// would fail anyway: reload needs the settings.reload polkit action, which
+	// the scanner's unprivileged user does not have).
 	addCtx, addCancel := context.WithTimeout(context.Background(), cmdTimeout)
 	defer addCancel()
 	args := []string{
@@ -126,13 +129,6 @@ func (n *NmcliApplier) Apply(ssid, psk string) error {
 	}
 	if output, err := exec.CommandContext(addCtx, "nmcli", args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to add connection: %s", string(output))
-	}
-
-	// Explicitly reload connection from disk so NM picks up the PSK
-	reloadCtx, reloadCancel := context.WithTimeout(context.Background(), cmdTimeout)
-	defer reloadCancel()
-	if err := exec.CommandContext(reloadCtx, "nmcli", "connection", "reload").Run(); err != nil {
-		fmt.Printf("[WIFI] Warning: reload failed: %v\n", err)
 	}
 
 	// Activate the connection with --wait to block until connected or failed.

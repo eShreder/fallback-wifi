@@ -143,6 +143,15 @@ polkit.addRule(function(action, subject) {
 EOF
 ```
 
+Add the service user to the `netdev` and `bluetooth` groups **in the user
+database**, not only via `SupplementaryGroups=` in the unit — older polkit
+(≤123, e.g. Raspberry Pi OS 12) resolves group membership from the user
+database and would deny every action otherwise:
+
+```bash
+sudo usermod -aG netdev,bluetooth USER
+```
+
 ### 5. Create systemd service
 
 ```bash
@@ -319,3 +328,5 @@ sudo systemctl stop ble-wifi-setup
 - BLE range ~10m
 - `wifi-push` on macOS requires CGo (Xcode Command Line Tools)
 - RSA-4096 signature ~512 bytes — requires MTU negotiation (CoreBluetooth handles this automatically)
+- WPA2-PSK only: profiles are created with `key-mgmt=wpa-psk`, which also joins WPA2/WPA3 transition-mode networks, but WPA3-SAE-only and OWE networks are not supported
+- The PSK may be either an 8–63 character passphrase or 64 hex digits (raw key form)

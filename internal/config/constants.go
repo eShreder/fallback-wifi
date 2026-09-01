@@ -18,9 +18,9 @@ const (
 	GCMTagSize    = 16
 
 	// Derived offsets
-	NonceOffset     = X25519KeySize                             // 32
-	CtLenOffset     = NonceOffset + GCMNonceSize                // 44
-	CiphertextStart = CtLenOffset + LenFieldSize                // 46
+	NonceOffset     = X25519KeySize                                                           // 32
+	CtLenOffset     = NonceOffset + GCMNonceSize                                              // 44
+	CiphertextStart = CtLenOffset + LenFieldSize                                              // 46
 	MinPayloadSize  = X25519KeySize + GCMNonceSize + LenFieldSize + GCMTagSize + LenFieldSize // 64
 )
 
@@ -28,10 +28,12 @@ const (
 const HKDFInfo = "wifi-push-v2"
 
 // WiFi credential limits per IEEE 802.11 / WPA2.
+// A PSK is either an 8–63 char passphrase or exactly 64 hex digits (raw key).
 const (
-	MaxSSIDLen = 32
-	MinPSKLen  = 8
-	MaxPSKLen  = 63
+	MaxSSIDLen   = 32
+	MinPSKLen    = 8
+	MaxPSKLen    = 63
+	RawPSKHexLen = 64
 )
 
 // MaxSignatureSize is the upper bound for accepted signatures (RSA-4096 = 512B).

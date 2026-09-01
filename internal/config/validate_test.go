@@ -100,7 +100,9 @@ func TestValidatePSK(t *testing.T) {
 		{"valid 8 chars", "12345678", ""},
 		{"valid 63 chars", strings.Repeat("a", 63), ""},
 		{"too short", "1234567", "out of range"},
-		{"too long", strings.Repeat("a", 64), "out of range"},
+		{"64 hex chars is the raw key form, not too long", strings.Repeat("a", 64), ""},
+		{"64 non-hex chars", strings.Repeat("z", 64), "hex"},
+		{"too long", strings.Repeat("a", 65), "out of range"},
 		{"empty", "", "out of range"},
 		{"control char null", "1234\x005678", "control character"},
 		{"control char tab", "1234\t5678", "control character"},
@@ -145,6 +147,32 @@ func TestSanitizeBLEName(t *testing.T) {
 			got := SanitizeBLEName(tt.in)
 			if got != tt.want {
 				t.Errorf("SanitizeBLEName(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidatePSKRawHexForm(t *testing.T) {
+	hex64 := "18d514d9a7707fd5e5f8dd99b5c1d7208c6d0ac2dcd5bfb0deba16e7f962df6b"
+	if len(hex64) != 64 {
+		t.Fatalf("test setup: want 64 chars, got %d", len(hex64))
+	}
+	tests := []struct {
+		name    string
+		psk     string
+		wantErr bool
+	}{
+		{"64 hex digits is the raw key form", hex64, false},
+		{"64 hex uppercase", "ABCDEF" + hex64[6:], false},
+		{"64 chars but not hex", "z" + hex64[1:], true},
+		{"63 chars passphrase still fine", hex64[:63], false},
+		{"65 chars out of range", hex64 + "a", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidatePSK(tt.psk)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidatePSK(%q) = %v, wantErr=%v", tt.psk, err, tt.wantErr)
 			}
 		})
 	}

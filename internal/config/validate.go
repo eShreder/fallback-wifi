@@ -37,10 +37,20 @@ func SanitizeConnName(ssid string) string {
 	return b.String()
 }
 
-// ValidatePSK checks that PSK is within WPA2 bounds and contains no control characters.
+// ValidatePSK checks that PSK is within WPA2 bounds and contains no control
+// characters. Two legal forms exist: an 8–63 character passphrase, or exactly
+// 64 hex digits (the raw 256-bit pre-shared key).
 func ValidatePSK(psk string) error {
+	if len(psk) == RawPSKHexLen {
+		for _, r := range psk {
+			if !isHexDigit(r) {
+				return fmt.Errorf("64-character PSK must be all hex digits (raw key form), got U+%04X", r)
+			}
+		}
+		return nil
+	}
 	if len(psk) < MinPSKLen || len(psk) > MaxPSKLen {
-		return fmt.Errorf("PSK length %d out of range (must be %d–%d)", len(psk), MinPSKLen, MaxPSKLen)
+		return fmt.Errorf("PSK length %d out of range (must be %d–%d, or %d hex digits)", len(psk), MinPSKLen, MaxPSKLen, RawPSKHexLen)
 	}
 	for _, r := range psk {
 		if r < 32 || r == 127 {
@@ -48,6 +58,10 @@ func ValidatePSK(psk string) error {
 		}
 	}
 	return nil
+}
+
+func isHexDigit(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
 }
 
 // SanitizeBLEName strips control characters and ANSI escape sequences from a

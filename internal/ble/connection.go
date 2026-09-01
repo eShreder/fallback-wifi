@@ -32,8 +32,10 @@ func (s *Scanner) connectAndRead(parentCtx context.Context, devicePath dbus.Obje
 			fmt.Printf("[BLE] RemoveDevice warning: %v\n", err)
 		}
 
-		// Restart discovery after processing, but not during shutdown
-		if parentCtx.Err() == nil {
+		// Restart discovery after processing, but not during shutdown and
+		// not when WiFi just came up — the contract is radio off while
+		// connected (the ticker re-scans if WiFi drops again).
+		if parentCtx.Err() == nil && !isWifiConnected() {
 			if err := s.stopDiscovery(); err != nil {
 				fmt.Printf("[BLE] Post-process stop discovery error: %v\n", err)
 			}
@@ -136,7 +138,9 @@ func (s *Scanner) connectAndRead(parentCtx context.Context, devicePath dbus.Obje
 		return nil
 	}
 
-	if err := s.wifiApplier.Apply(cfg.SSID, cfg.PSK); err != nil {
+	// Pass parentCtx, not ctx: activation legitimately takes longer than the
+	// BLE connect budget, but must still be cancellable on shutdown.
+	if err := s.wifiApplier.Apply(parentCtx, cfg.SSID, cfg.PSK); err != nil {
 		return fmt.Errorf("apply wifi: %w", err)
 	}
 

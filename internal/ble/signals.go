@@ -109,6 +109,12 @@ func (s *Scanner) checkDevice(path dbus.ObjectPath, properties map[string]dbus.V
 		if err := s.connectAndRead(s.ctx, path); err != nil {
 			fmt.Printf("[BLE] connectAndRead failed for %s: %v\n", path, err)
 		}
+		// Re-stamp the cooldown now that the attempt finished: the stamp
+		// taken before dispatch would already be expired after a slow
+		// connect+apply cycle, allowing back-to-back retries.
+		s.mu.Lock()
+		s.deviceSeen[addr] = time.Now()
+		s.mu.Unlock()
 	}()
 }
 

@@ -1,7 +1,9 @@
 package wifi
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -12,7 +14,7 @@ type mockApplier struct {
 	err         error
 }
 
-func (m *mockApplier) Apply(ssid, psk string) error {
+func (m *mockApplier) Apply(_ context.Context, ssid, psk string) error {
 	m.appliedSSID = ssid
 	m.appliedPSK = psk
 	return m.err
@@ -26,7 +28,7 @@ func TestWifiApplierInterface(t *testing.T) {
 
 func TestMockApplierSuccess(t *testing.T) {
 	m := &mockApplier{}
-	err := m.Apply("TestNet", "password123")
+	err := m.Apply(context.Background(), "TestNet", "password123")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -40,7 +42,7 @@ func TestMockApplierSuccess(t *testing.T) {
 
 func TestMockApplierError(t *testing.T) {
 	m := &mockApplier{err: errors.New("connection failed")}
-	err := m.Apply("TestNet", "password123")
+	err := m.Apply(context.Background(), "TestNet", "password123")
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -51,24 +53,28 @@ func TestMockApplierError(t *testing.T) {
 
 func TestNmcliApplierValidation(t *testing.T) {
 	n := &NmcliApplier{}
+	ctx := context.Background()
 
 	// Empty SSID should fail validation before hitting nmcli.
-	err := n.Apply("", "validpsk123")
+	err := n.Apply(ctx, "", "validpsk123")
 	if err == nil {
 		t.Fatal("expected error for empty SSID, got nil")
 	}
-	if !errors.Is(err, err) { // basic check
-		t.Errorf("unexpected error type: %v", err)
+	if !strings.Contains(err.Error(), "SSID") {
+		t.Errorf("expected SSID validation error, got: %v", err)
 	}
 
 	// Empty PSK should fail validation.
-	err = n.Apply("ValidSSID", "")
+	err = n.Apply(ctx, "ValidSSID", "")
 	if err == nil {
 		t.Fatal("expected error for empty PSK, got nil")
 	}
+	if !strings.Contains(err.Error(), "PSK") {
+		t.Errorf("expected PSK validation error, got: %v", err)
+	}
 
 	// PSK too short (less than 8 chars) should fail validation.
-	err = n.Apply("ValidSSID", "short")
+	err = n.Apply(ctx, "ValidSSID", "short")
 	if err == nil {
 		t.Fatal("expected error for short PSK, got nil")
 	}

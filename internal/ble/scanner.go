@@ -16,11 +16,10 @@ import (
 )
 
 const (
-
-	cooldownPerDevice    = 30 * time.Second
-	deviceSeenMaxAge     = 1 * time.Hour
-	deviceSeenCleanup    = 10 * time.Minute
-	connectTimeout       = 30 * time.Second
+	cooldownPerDevice = 30 * time.Second
+	deviceSeenMaxAge  = 1 * time.Hour
+	deviceSeenCleanup = 10 * time.Minute
+	connectTimeout    = 30 * time.Second
 )
 
 // Scanner handles BLE scanning and WiFi credential processing.
@@ -126,8 +125,17 @@ func (s *Scanner) Run(ctx context.Context, scanInterval time.Duration) error {
 					}
 				}
 			} else {
-				if err := s.startScan(); err != nil {
-					fmt.Printf("[SCAN] Start scan error: %v\n", err)
+				// Never restart discovery while a GATT connect/apply is in
+				// flight: connectAndRead stops discovery on purpose (BlueZ
+				// needs it off for reliable LE connections) and restarts it
+				// itself when done.
+				s.mu.Lock()
+				busy := s.processing
+				s.mu.Unlock()
+				if !busy {
+					if err := s.startScan(); err != nil {
+						fmt.Printf("[SCAN] Start scan error: %v\n", err)
+					}
 				}
 			}
 		case <-cleanupTicker.C:

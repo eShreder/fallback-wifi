@@ -57,7 +57,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	if err := scanner.Run(ctx, time.Duration(*scanInterval) * time.Second); err != nil {
+	if err := scanner.Run(ctx, time.Duration(*scanInterval)*time.Second); err != nil {
 		fmt.Fprintf(os.Stderr, "Scanner error: %v\n", err)
 		os.Exit(1)
 	}

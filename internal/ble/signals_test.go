@@ -12,9 +12,9 @@ func TestIsPayloadValueChange(t *testing.T) {
 	payloadPath := dbus.ObjectPath("/org/bluez/hci0/dev_AA_BB/service0010/char0011")
 
 	tests := []struct {
-		name   string
-		sig    *dbus.Signal
-		want   bool
+		name string
+		sig  *dbus.Signal
+		want bool
 	}{
 		{
 			name: "valid payload value change",

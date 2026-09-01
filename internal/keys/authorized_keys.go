@@ -21,9 +21,9 @@ func LoadAuthorizedKeys(path string) ([]TrustedKey, error) {
 	defer f.Close()
 
 	var (
-		keys           []TrustedKey
-		skippedParse   int
-		skippedUnsup   int
+		keys         []TrustedKey
+		skippedParse int
+		skippedUnsup int
 	)
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {

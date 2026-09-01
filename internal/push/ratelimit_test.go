@@ -72,7 +72,6 @@ func TestHandshakeRateLimit_IndependentDevices(t *testing.T) {
 	}
 }
 
-
 func TestHandshakeRateLimit_MapBoundEnforced(t *testing.T) {
 	rl := newHandshakeRateLimit()
 

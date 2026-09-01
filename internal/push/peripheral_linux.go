@@ -34,10 +34,10 @@ func (a *advertisement) GetAll(iface string) (map[string]dbus.Variant, *dbus.Err
 		return nil, nil
 	}
 	return map[string]dbus.Variant{
-		"Type":        dbus.MakeVariant("peripheral"),
+		"Type":         dbus.MakeVariant("peripheral"),
 		"ServiceUUIDs": dbus.MakeVariant([]string{a.serviceUUID}),
-		"LocalName":   dbus.MakeVariant("wifi-push"),
-		"Includes":    dbus.MakeVariant([]string{"tx-power"}),
+		"LocalName":    dbus.MakeVariant("wifi-push"),
+		"Includes":     dbus.MakeVariant([]string{"tx-power"}),
 	}, nil
 }
 
@@ -204,10 +204,10 @@ func (c *payloadCharacteristic) ReadValue(options map[string]dbus.Variant) ([]by
 
 // application implements ObjectManager for BlueZ GATT registration.
 type application struct {
-	svc       *service
-	hsChrc    *handshakeCharacteristic
-	plChrc    *payloadCharacteristic
-	ad        *advertisement
+	svc    *service
+	hsChrc *handshakeCharacteristic
+	plChrc *payloadCharacteristic
+	ad     *advertisement
 }
 
 func (a *application) GetManagedObjects() (map[dbus.ObjectPath]map[string]map[string]dbus.Variant, *dbus.Error) {
@@ -269,8 +269,8 @@ func RunPeripheral(serviceUUID, handshakeUUID, payloadUUID string, duration time
 
 	// Export objects on D-Bus
 	for _, exp := range []struct {
-		obj  interface{}
-		path dbus.ObjectPath
+		obj   interface{}
+		path  dbus.ObjectPath
 		iface string
 	}{
 		{app, basePath, bluez.DbusOM},
